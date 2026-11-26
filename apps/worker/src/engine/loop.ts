@@ -100,6 +100,8 @@ export class DecisionLoop {
   private loop: Promise<void> | null = null;
   private wakeUp: (() => void) | null = null;
   private woken = false;
+  /** The setups that were given up and have a `rejections` row already: one row for each, not one for each candle of its slot. */
+  private readonly skipRecorded = new Set<string>();
   private readonly counters = {
     decisions: 0,
     signals: 0,
@@ -266,6 +268,30 @@ export class DecisionLoop {
     }
     if (controls.paused) return 0;
 
+    // a setup that was given up (its stop out of bounds) is no signal but a reason why there is none: one row for each setup
+    for (const skip of decision.report.skipped) {
+      if (controls.disabled.includes(skip.strategyKey) || this.skipRecorded.has(skip.setupKey)) {
+        continue;
+      }
+      try {
+        await store.recordRejection(decision.report.decidedAt, {
+          strategyKey: skip.strategyKey,
+          side: skip.side,
+          setupKey: skip.setupKey,
+          codes: [skip.code],
+          qualityScore: null,
+          detail: { ...skip.detail, label: skip.label },
+        });
+        if (this.skipRecorded.size >= 500) this.skipRecorded.clear();
+        this.skipRecorded.add(skip.setupKey);
+        this.counters.rejections += 1;
+      } catch (error) {
+        this.log('error', 'a skipped setup could not be written', {
+          strategy: skip.strategyKey,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
     let written = 0;
     for (const outcome of decision.outcomes) {
       // a strategy the owner has switched off is evaluated like the others (it keeps its state) but says nothing

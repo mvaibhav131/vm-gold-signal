@@ -1,4 +1,8 @@
+import type { Side } from '../../domain';
 import type { StrategySetup } from '../types';
+
+/** Why a setup that had its votes and its candle was given up: the stop that it needs is out of bounds. */
+export type StopSkipReason = 'STRUCTURE_TOO_FAR' | 'STOP_OVER_USD_LIMIT';
 
 /** The nine questions of the vote, in the order the explanation lists them. */
 export const CONFLUENCE_VOTES = [
@@ -91,7 +95,26 @@ export interface ConfluenceFacts {
 
 export type ConfluenceSetup = StrategySetup<ConfluenceFacts>;
 
-/** What the strategy says on a 5m candle: a setup, or nothing. */
+/**
+ * A setup that had its votes and its candle but was given up because its stop was out of bounds. It is no signal, but it is
+ * the reason why there is none, and the owner is told (the wait reasons, the `rejections`).
+ */
+export interface ConfluenceSkip {
+  readonly side: Side;
+  /** The key the setup would have had: one for each side in each slot. */
+  readonly setupKey: string;
+  readonly reason: StopSkipReason;
+  /** The distance from the close to the stop that it needed, in dollars (after the minimum) and in ATR(5m). */
+  readonly stopUsd: number;
+  readonly stopAtr: number;
+  /** The limit it went over: ATR(5m) for STRUCTURE_TOO_FAR, dollars for STOP_OVER_USD_LIMIT. */
+  readonly limit: number;
+  readonly votes: readonly ConfluenceVote[];
+  readonly atr5m: number;
+}
+
+/** What the strategy says on a 5m candle: a setup, or nothing (and, when only the stop was wrong, the skip). */
 export interface ConfluenceEvaluation {
   readonly setup: ConfluenceSetup | null;
+  readonly skipped?: ConfluenceSkip;
 }

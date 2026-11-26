@@ -1,5 +1,7 @@
 import type { Regime, StrategyKey } from '../domain';
+import { STRATEGY_NAMES } from '../explain/names';
 import type { SetupSource } from '../explain/setupFacts';
+import type { ConfluenceSkip } from '../strategies/confluence/types';
 import { ConfluenceStrategy } from '../strategies/confluence/tracker';
 import { HourlyTrendStrategy } from '../strategies/hourlyTrend/tracker';
 import { PatternBreakoutStrategy } from '../strategies/patternBreakout/tracker';
@@ -9,7 +11,7 @@ import { TrendPullbackStrategy } from '../strategies/trendPullback/tracker';
 import { TrendlineRetestStrategy } from '../strategies/trendlineRetest/tracker';
 import type { StrategySetup } from '../strategies/types';
 import type { LiquidityLevel } from '../structure/sweeps';
-import type { EngineCandle, EngineTimeframe, StrategySpec } from './types';
+import type { EngineCandle, EngineTimeframe, SkippedSetup, StrategySpec } from './types';
 
 /** What a strategy found on the newest 5m candle. */
 export interface Found {
@@ -25,6 +27,18 @@ export interface StrategyRunner {
   /** `levels` are the liquidity levels that apply to a 5m candle (only strategy B reads them). */
   push(tf: EngineTimeframe, candle: EngineCandle, levels: readonly LiquidityLevel[]): void;
   find(regime: Regime | null): Found | null;
+  /** A setup that the strategy gave up on the newest 5m candle, if it says so (only strategy G does). */
+  skipped?(): SkippedSetup | null;
+}
+
+const usd = (value: number): string => value.toFixed(1);
+
+/** The words of a confluence skip, in the style of the other wait reasons ("Stop too wide: 5.1 ATR (at most 4.2)"). */
+function confluenceSkipLabel(skip: ConfluenceSkip): string {
+  const name = `${STRATEGY_NAMES.confluence} ${skip.side}`;
+  return skip.reason === 'STOP_OVER_USD_LIMIT'
+    ? `${name} skipped: stop too wide, ${usd(skip.stopUsd)} USD (${usd(skip.stopAtr)} ATR), at most ${usd(skip.limit)} USD`
+    : `${name} skipped: the swing is too far, ${usd(skip.stopAtr)} ATR (at most ${usd(skip.limit)})`;
 }
 
 /** The strategy of a spec, as a runner. */
@@ -171,6 +185,26 @@ export function runnerOf(spec: StrategySpec): StrategyRunner {
                 source: { strategyKey: 'confluence', facts: setup.facts },
                 sweptLevelId: null,
                 structureTarget: null,
+              };
+        },
+        skipped: () => {
+          const skip = strategy.evaluate()?.skipped;
+          return skip === undefined
+            ? null
+            : {
+                strategyKey: 'confluence',
+                side: skip.side,
+                setupKey: skip.setupKey,
+                code: 'STOP_OK',
+                label: confluenceSkipLabel(skip),
+                detail: {
+                  reason: skip.reason,
+                  stopUsd: skip.stopUsd,
+                  stopAtr: skip.stopAtr,
+                  limit: skip.limit,
+                  votes: skip.votes,
+                  atr5m: skip.atr5m,
+                },
               };
         },
       };

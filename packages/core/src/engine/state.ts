@@ -50,9 +50,13 @@ export function engineStateOf(
       progressPct: progress.progressPct,
       missingTimeframes: progress.missingTimeframes,
     },
-    waitReasons: gateWaitReasons(
-      report.marketGates,
-      report.regime === null ? {} : { regime: report.regime },
-    ),
+    waitReasons: [
+      ...gateWaitReasons(
+        report.marketGates,
+        report.regime === null ? {} : { regime: report.regime },
+      ),
+      // a setup that was given up is a reason too: the strategy had its signal and the stop was out of bounds
+      ...report.skipped.map(({ code, label }) => ({ code, label })),
+    ],
   };
 }

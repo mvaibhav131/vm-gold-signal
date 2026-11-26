@@ -174,6 +174,10 @@ export class DecisionEngine {
         counts: this.market.counts,
         marketGates,
         candidates: found.length,
+        skipped: this.runners.flatMap(({ runner }) => {
+          const skip = runner.skipped?.() ?? null;
+          return skip === null ? [] : [skip];
+        }),
       },
       outcomes,
     };

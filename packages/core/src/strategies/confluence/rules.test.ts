@@ -4,6 +4,7 @@ import {
   ADX_TREND,
   judgeHourTrend,
   judgeQuarterTrend,
+  judgeStop,
   stopPlan,
   triggerBody,
   votesFor,
@@ -171,5 +172,39 @@ describe('the stop', () => {
         expect(sell.distance).toBeCloseTo(buy.distance, 9);
       }
     }
+  });
+});
+
+describe('the verdict on a stop', () => {
+  const P = CONFLUENCE_DEFAULTS;
+
+  it('says which limit a skipped stop went over, and how far the setup needed the stop to be', () => {
+    // the structure is 9.5 away (4.75 ATR), over the 4.2 ATR
+    expect(judgeStop('BUY', 4010, 2, 4001.5, P)).toEqual({
+      ok: false,
+      reason: 'STRUCTURE_TOO_FAR',
+      distance: 9.5,
+      limit: 4.2,
+    });
+    // ATR 5.4: the minimum of 3 ATR is 16.2 USD, over the limit of 16 USD, however near the swing is
+    const wide = judgeStop('BUY', 4010, 5.4, 4009, P);
+    expect(wide).toMatchObject({ ok: false, reason: 'STOP_OVER_USD_LIMIT', limit: 16 });
+    expect(wide?.ok === false ? wide.distance : 0).toBeCloseTo(16.2, 9);
+    expect(judgeStop('SELL', 4010, 5.4, 4011, P)).toMatchObject({
+      ok: false,
+      reason: 'STOP_OVER_USD_LIMIT',
+    });
+  });
+
+  it('gives the plan when the stop fits, the same as stopPlan', () => {
+    expect(judgeStop('BUY', 4010, 2, 4004, P)).toEqual({
+      ok: true,
+      plan: { stopLoss: 4003, distance: 7, swingLevel: 4004 },
+    });
+  });
+
+  it('has nothing to say when the swing is not beyond the price', () => {
+    expect(judgeStop('BUY', 4010, 2, 4020, P)).toBeNull();
+    expect(judgeStop('SELL', 4010, 2, 4000, P)).toBeNull();
   });
 });

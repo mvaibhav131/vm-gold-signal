@@ -48,6 +48,26 @@ describe('engineStateOf', () => {
     for (const reason of state.waitReasons) expect(reason.label.length).toBeGreaterThan(5);
   });
 
+  it('adds a wait reason for a setup that was given up, after the reasons of the failed gates', () => {
+    const feed = { ...contextOf(0).feed, tickAgeMs: 30_000 };
+    const { report } = decision({ feed });
+    const skip = {
+      strategyKey: 'confluence',
+      side: 'BUY',
+      setupKey: 'confluence:BUY:2026-01-06T12:00:00Z',
+      code: 'STOP_OK',
+      label: 'Confluence BUY skipped: stop too wide, 23.4 USD (3.0 ATR), at most 16.0 USD',
+      detail: {},
+    } as const;
+    const state = engineStateOf({ ...report, skipped: [skip] }, ['5m', '15m', '1h'], {
+      '5m': 1,
+      '15m': 1,
+      '1h': 1,
+    });
+    expect(state.waitReasons.map((reason) => reason.code)).toEqual(['DATA_FRESH', 'STOP_OK']);
+    expect(state.waitReasons[1]?.label).toBe(skip.label);
+  });
+
   it('is shown for twelve hours', () => {
     expect(ENGINE_STATE_MAX_AGE_MS).toBe(12 * 60 * 60 * 1000);
   });

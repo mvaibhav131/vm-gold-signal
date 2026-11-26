@@ -1,5 +1,5 @@
 import type { Side } from '../../domain';
-import type { ConfluenceParams, ConfluenceVote } from './types';
+import type { ConfluenceParams, ConfluenceVote, StopSkipReason } from './types';
 
 export type Trend = 'UP' | 'DOWN' | null;
 
@@ -100,11 +100,54 @@ export interface StopPlan {
   readonly swingLevel: number;
 }
 
+export type StopVerdict =
+  | { readonly ok: true; readonly plan: StopPlan }
+  | {
+      readonly ok: false;
+      readonly reason: StopSkipReason;
+      /** The distance from the close to the stop that the setup needs, in dollars (after the minimum). */
+      readonly distance: number;
+      /** The limit it went over: ATR(5m) for STRUCTURE_TOO_FAR, dollars for STOP_OVER_USD_LIMIT. */
+      readonly limit: number;
+    };
+
 /**
  * The stop of a setup: beyond the swing (below the lowest low of a BUY, above the highest high of a SELL) by a buffer, and at
  * least `minStopAtr` from the price. Structure that is further than `maxStopAtr` (or than `maxStopUsd` dollars) gives no setup:
- * the stop is never pulled in to a place where the structure says it would be hit. Null when it is skipped.
+ * the stop is never pulled in to a place where the structure says it would be hit, and the verdict says which limit it broke.
+ * Null when the swing is not beyond the price at all (there is nothing to say).
  */
+export function judgeStop(
+  side: Side,
+  close: number,
+  atr: number,
+  swingLevel: number,
+  params: Pick<ConfluenceParams, 'stopBufferAtr' | 'minStopAtr' | 'maxStopAtr' | 'maxStopUsd'>,
+): StopVerdict | null {
+  const buffered =
+    side === 'BUY'
+      ? swingLevel - params.stopBufferAtr * atr
+      : swingLevel + params.stopBufferAtr * atr;
+  const raw = side === 'BUY' ? close - buffered : buffered - close;
+  if (!(raw > 0)) return null;
+  if (raw > params.maxStopAtr * atr) {
+    return { ok: false, reason: 'STRUCTURE_TOO_FAR', distance: raw, limit: params.maxStopAtr };
+  }
+  const distance = Math.max(raw, params.minStopAtr * atr);
+  if (distance > params.maxStopUsd) {
+    return { ok: false, reason: 'STOP_OVER_USD_LIMIT', distance, limit: params.maxStopUsd };
+  }
+  return {
+    ok: true,
+    plan: {
+      stopLoss: side === 'BUY' ? close - distance : close + distance,
+      distance,
+      swingLevel,
+    },
+  };
+}
+
+/** The stop of a setup, or null when it is skipped (see `judgeStop` for the reason). */
 export function stopPlan(
   side: Side,
   close: number,
@@ -112,17 +155,6 @@ export function stopPlan(
   swingLevel: number,
   params: Pick<ConfluenceParams, 'stopBufferAtr' | 'minStopAtr' | 'maxStopAtr' | 'maxStopUsd'>,
 ): StopPlan | null {
-  const buffered =
-    side === 'BUY'
-      ? swingLevel - params.stopBufferAtr * atr
-      : swingLevel + params.stopBufferAtr * atr;
-  const raw = side === 'BUY' ? close - buffered : buffered - close;
-  if (!(raw > 0) || raw > params.maxStopAtr * atr) return null;
-  const distance = Math.max(raw, params.minStopAtr * atr);
-  if (distance > params.maxStopUsd) return null;
-  return {
-    stopLoss: side === 'BUY' ? close - distance : close + distance,
-    distance,
-    swingLevel,
-  };
+  const verdict = judgeStop(side, close, atr, swingLevel, params);
+  return verdict?.ok === true ? verdict.plan : null;
 }

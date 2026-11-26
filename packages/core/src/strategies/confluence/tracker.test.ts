@@ -145,6 +145,42 @@ describe('the confluence strategy', () => {
     expect(near?.facts.stopAtr).toBeCloseTo(3, 9);
   });
 
+  it('says why it gave up a setup when only its stop was out of bounds', () => {
+    const far = run({ ...SIX, swingCandles: 10 }).evaluate();
+    expect(far?.skipped).toMatchObject({
+      side: 'BUY',
+      setupKey: 'confluence:BUY:2026-01-06T12:00:00Z',
+      reason: 'STRUCTURE_TOO_FAR',
+      limit: 4.2,
+    });
+    expect(far?.skipped?.stopAtr).toBeCloseTo(5.75, 9);
+    expect(far?.skipped?.stopUsd).toBeCloseTo(11.5, 9);
+    expect(far?.skipped?.votes).toEqual(expect.arrayContaining(['TREND_1H', 'BREAKOUT']));
+
+    // the stop of 7.5 USD fits the ATR limits and not a limit of 5 USD
+    const wide = run({ ...SIX, maxStopUsd: 5 }).evaluate();
+    expect(wide?.setup).toBeNull();
+    expect(wide?.skipped).toMatchObject({ reason: 'STOP_OVER_USD_LIMIT', limit: 5 });
+    expect(wide?.skipped?.stopUsd).toBeCloseTo(7.5, 9);
+    expect(wide?.skipped?.atr5m).toBeCloseTo(2, 9);
+
+    // the mirrored market gives up the SELL in the same way
+    expect(run({ ...SIX, maxStopUsd: 5 }, NOON, mirrorCandle).evaluate()?.skipped).toMatchObject({
+      side: 'SELL',
+      reason: 'STOP_OVER_USD_LIMIT',
+    });
+  });
+
+  it('gives up nothing that did not have its votes, its candle, its session and its range', () => {
+    const wide = { ...SIX, maxStopUsd: 5 };
+    expect(run({ ...wide, minVotes: 8 }).evaluate()?.skipped).toBeUndefined();
+    expect(run({ ...wide, minBodyAtr: 0.6 }).evaluate()?.skipped).toBeUndefined();
+    expect(run({ ...wide, atrFloor: 1.5 }).evaluate()?.skipped).toBeUndefined();
+    expect(run(wide, Date.UTC(2026, 0, 6, 23, 0, 0)).evaluate()?.skipped).toBeUndefined();
+    // and a setup that fits is no skip
+    expect(run(SIX).evaluate()?.skipped).toBeUndefined();
+  });
+
   it('needs a trigger candle with a body, and a market with some range', () => {
     expect(run({ ...SIX, minBodyAtr: 0.6 }).evaluate()?.setup).toBeNull();
     expect(run({ ...SIX, minBodyAtr: 0.5 }).evaluate()?.setup).not.toBeNull();

@@ -1,12 +1,14 @@
 import { defaultStrategyConfig } from '@vmgs/config';
 import {
+  DecisionEngine,
   MarketTracker,
   RISK_DEFAULTS,
   mergeByClose,
+  type SkippedSetup,
   type StrategySpec,
   type StructureCandle,
 } from '@vmgs/core';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   BASE,
@@ -430,6 +432,126 @@ describe('DecisionLoop: the pause', () => {
     r.arrive();
     expect(await r.loop.runOnce()).toBe(0);
     expect(r.store.rejections[0]?.rejection.codes).toEqual(['NEWS_WINDOW']);
+  });
+});
+
+describe('DecisionLoop: a setup that was given up', () => {
+  const SKIP: SkippedSetup = {
+    strategyKey: 'confluence',
+    side: 'BUY',
+    setupKey: 'confluence:BUY:2026-01-06T12:00:00Z',
+    code: 'STOP_OK',
+    label: 'Confluence BUY skipped: stop too wide, 23.4 USD (3.0 ATR), at most 16.0 USD',
+    detail: { reason: 'STOP_OVER_USD_LIMIT', stopUsd: 23.4, limit: 16 },
+  };
+  const said = { skipped: [SKIP] as readonly SkippedSetup[] };
+
+  /** The engine of the loop says that a strategy gave up the setup(s) in `said` on every candle it decides. */
+  beforeEach(() => {
+    said.skipped = [SKIP];
+    const real: DecisionEngine['decide'] = Reflect.get(DecisionEngine.prototype, 'decide');
+    vi.spyOn(DecisionEngine.prototype, 'decide').mockImplementation(function (
+      this: DecisionEngine,
+      ...args: Parameters<DecisionEngine['decide']>
+    ) {
+      const decision = real.apply(this, args);
+      return decision === null
+        ? null
+        : { ...decision, report: { ...decision.report, skipped: said.skipped } };
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** The 5m candle `n` after candle 53, with its first quote, as the recorder would store them. */
+  function arriveNext(r: Awaited<ReturnType<typeof rig>>, n = 1) {
+    const next = CLOSE + n * FIVE_MS;
+    for (const step of STEPS)
+      if (step.closeTime <= next && step.closeTime > next - FIVE_MS)
+        r.store.add(step.tf, step.candle);
+    r.store.quotes.push({ t: next, rxAt: next + 1_000, bid: PRICE - 0.06, ask: PRICE + 0.06 });
+    r.clock.now = next + 2_000;
+  }
+
+  it('writes a rejections row with the reason, and the other setups of the candle are decided as before', async () => {
+    const r = await rig();
+    await r.loop.warmUp();
+    r.arrive();
+    expect(await r.loop.runOnce()).toBe(1);
+    expect(r.store.rejections).toEqual([
+      {
+        at: CLOSE,
+        rejection: {
+          strategyKey: 'confluence',
+          side: 'BUY',
+          setupKey: SKIP.setupKey,
+          codes: ['STOP_OK'],
+          qualityScore: null,
+          detail: { reason: 'STOP_OVER_USD_LIMIT', stopUsd: 23.4, limit: 16, label: SKIP.label },
+        },
+      },
+    ]);
+    expect(r.loop.stats).toMatchObject({ decisions: 1, signals: 1, rejections: 1 });
+    // and it is the reason that the dashboard shows
+    expect(r.store.states[0]?.state.waitReasons).toEqual([{ code: 'STOP_OK', label: SKIP.label }]);
+  });
+
+  it('writes one row for each setup, not one for each candle of its slot', async () => {
+    const r = await rig();
+    await r.loop.warmUp();
+    r.arrive();
+    await r.loop.runOnce();
+    arriveNext(r);
+    await r.loop.runOnce();
+    expect(r.loop.stats.decisions).toBe(2);
+    expect(r.store.rejections).toHaveLength(1);
+    // the same slot gave it up again, and still says so on the dashboard
+    expect(r.store.states[1]?.state.waitReasons).toEqual([{ code: 'STOP_OK', label: SKIP.label }]);
+
+    said.skipped = [{ ...SKIP, side: 'SELL', setupKey: 'confluence:SELL:2026-01-06T12:00:00Z' }];
+    arriveNext(r, 2);
+    await r.loop.runOnce();
+    expect(r.loop.stats.decisions).toBe(3);
+    // another setup (the other side, or the next slot) is a row of its own
+    expect(r.store.rejections.map((row) => row.rejection.setupKey)).toEqual([
+      SKIP.setupKey,
+      'confluence:SELL:2026-01-06T12:00:00Z',
+    ]);
+  });
+
+  it('keeps the candles and the state but writes no row while the owner has paused, or after the strategy was switched off', async () => {
+    const paused = await rig();
+    paused.store.controlsNow = { paused: true, modes: {}, disabled: [] };
+    await paused.loop.warmUp();
+    paused.arrive();
+    await paused.loop.runOnce();
+    expect(paused.store.rejections).toHaveLength(0);
+    expect(paused.store.states).toHaveLength(1);
+
+    const off = await rig();
+    off.store.controlsNow = { paused: false, modes: {}, disabled: ['confluence'] };
+    await off.loop.warmUp();
+    off.arrive();
+    await off.loop.runOnce();
+    expect(off.store.rejections).toHaveLength(0);
+  });
+
+  it('goes on when the row cannot be written, and tries again on the next candle of the setup', async () => {
+    const r = await rig();
+    await r.loop.warmUp();
+    r.arrive();
+    const record = r.store.recordRejection.bind(r.store);
+    let fail = true;
+    r.store.recordRejection = (at, rejection) =>
+      fail ? Promise.reject(new Error('connection lost')) : record(at, rejection);
+    await r.loop.runOnce();
+    expect(r.logs).toContain('error: a skipped setup could not be written');
+    expect(r.store.rejections).toHaveLength(0);
+    fail = false;
+    arriveNext(r);
+    await r.loop.runOnce();
+    expect(r.store.rejections).toHaveLength(1);
   });
 });
 

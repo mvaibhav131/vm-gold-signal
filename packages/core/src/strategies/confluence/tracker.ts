@@ -10,7 +10,7 @@ import {
   BREAKOUT_CANDLES,
   judgeHourTrend,
   judgeQuarterTrend,
-  stopPlan,
+  judgeStop,
   triggerBody,
   votesFor,
 } from './rules';
@@ -245,18 +245,35 @@ export class ConfluenceStrategy {
     const swing = this.recent.slice(-params.swingCandles);
     const swingLevel =
       side === 'BUY' ? Math.min(...swing.map((c) => c.l)) : Math.max(...swing.map((c) => c.h));
-    const stop = stopPlan(side, candle.c, atr, swingLevel, params);
+    const stop = judgeStop(side, candle.c, atr, swingLevel, params);
     if (stop === null) return { setup: null };
 
     const slotMs = params.slotMin * MINUTE_MS;
+    const setupKey = `confluence:${side}:${keyTime(Math.floor(closeTime / slotMs) * slotMs)}`;
+    if (!stop.ok) {
+      // the votes and the candle were there, only the stop is out of bounds: say so, it is the reason why there is no signal
+      return {
+        setup: null,
+        skipped: {
+          side,
+          setupKey,
+          reason: stop.reason,
+          stopUsd: stop.distance,
+          stopAtr: stop.distance / atr,
+          limit: stop.limit,
+          votes,
+          atr5m: atr,
+        },
+      };
+    }
     return {
       setup: {
         strategyKey: 'confluence',
         side,
-        setupKey: `confluence:${side}:${keyTime(Math.floor(closeTime / slotMs) * slotMs)}`,
+        setupKey,
         at: candle.openTime,
         close: candle.c,
-        stopLoss: stop.stopLoss,
+        stopLoss: stop.plan.stopLoss,
         facts: {
           trend1h: input.trend1h,
           trend15m: input.trend15m,
@@ -271,9 +288,9 @@ export class ConfluenceStrategy {
           emaFast5m: emaFast,
           emaMid5m: emaMid,
           dayMean: input.dayMean,
-          swingLevel: stop.swingLevel,
-          stopAtr: stop.distance / atr,
-          stopUsd: stop.distance,
+          swingLevel: stop.plan.swingLevel,
+          stopAtr: stop.plan.distance / atr,
+          stopUsd: stop.plan.distance,
         },
       },
     };

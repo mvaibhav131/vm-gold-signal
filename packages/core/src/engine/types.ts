@@ -1,4 +1,5 @@
 import type {
+  GateCode,
   Regime,
   Session,
   Side,
@@ -179,6 +180,17 @@ export type Outcome =
     }
   | { readonly kind: 'REJECTED'; readonly candidate: Candidate; readonly rejection: Rejection };
 
+/** A setup that a strategy saw and gave up before it was a candidate (its stop was out of bounds): no signal, but the reason why there is none. */
+export interface SkippedSetup {
+  readonly strategyKey: StrategyKey;
+  readonly side: Side;
+  readonly setupKey: string;
+  readonly code: GateCode;
+  /** In the words of the dashboard, with the numbers. */
+  readonly label: string;
+  readonly detail: Readonly<Record<string, unknown>>;
+}
+
 /** The market's own state at the decision, with or without a setup (the engine snapshot of the dashboard and `/status`). */
 export interface DecisionReport {
   /** Open time of the 5m candle that closed. */
@@ -193,6 +205,8 @@ export interface DecisionReport {
   /** The five gates that do not depend on a setup, as they stood. A failed one is why nothing can be sent now. */
   readonly marketGates: readonly GateResult[];
   readonly candidates: number;
+  /** The setups that were given up on this candle, one at most for each strategy. */
+  readonly skipped: readonly SkippedSetup[];
 }
 
 export interface EngineDecision {

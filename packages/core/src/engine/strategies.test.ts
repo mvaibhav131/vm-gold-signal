@@ -197,6 +197,70 @@ describe('runnerOf: what a strategy found', () => {
   });
 });
 
+describe('runnerOf: a setup that was given up', () => {
+  const skip = (change: Record<string, unknown>) => ({
+    side: 'SELL',
+    setupKey: 'confluence:SELL:2026-01-06T12:00:00Z',
+    reason: 'STOP_OVER_USD_LIMIT',
+    stopUsd: 23.4,
+    stopAtr: 3,
+    limit: 16,
+    votes: ['TREND_1H'],
+    atr5m: 7.8,
+    ...change,
+  });
+
+  it('is said by strategy G alone', () => {
+    for (const key of KEYS) {
+      expect(typeof runnerOf(specOf(key)).skipped).toBe(
+        key === 'confluence' ? 'function' : 'undefined',
+      );
+    }
+  });
+
+  it('is nothing when the strategy has nothing to say', () => {
+    const runner = runnerOf(specOf('confluence'));
+    expect(runner.skipped?.()).toBeNull();
+    spy.answers.set('confluence', { setup: null });
+    expect(runner.skipped?.()).toBeNull();
+  });
+
+  it('has the code STOP_OK, the numbers in its words, and the reason and the votes as detail', () => {
+    spy.answers.set('confluence', { setup: null, skipped: skip({}) });
+    expect(runnerOf(specOf('confluence')).skipped?.()).toEqual({
+      strategyKey: 'confluence',
+      side: 'SELL',
+      setupKey: 'confluence:SELL:2026-01-06T12:00:00Z',
+      code: 'STOP_OK',
+      label: 'Confluence SELL skipped: stop too wide, 23.4 USD (3.0 ATR), at most 16.0 USD',
+      detail: {
+        reason: 'STOP_OVER_USD_LIMIT',
+        stopUsd: 23.4,
+        stopAtr: 3,
+        limit: 16,
+        votes: ['TREND_1H'],
+        atr5m: 7.8,
+      },
+    });
+  });
+
+  it('says that the swing is too far, in ATR, when that is what it was', () => {
+    spy.answers.set('confluence', {
+      setup: null,
+      skipped: skip({
+        side: 'BUY',
+        reason: 'STRUCTURE_TOO_FAR',
+        stopUsd: 11.5,
+        stopAtr: 5.6,
+        limit: 4.2,
+      }),
+    });
+    expect(runnerOf(specOf('confluence')).skipped?.()?.label).toBe(
+      'Confluence BUY skipped: the swing is too far, 5.6 ATR (at most 4.2)',
+    );
+  });
+});
+
 describe('DecisionEngine: what it hands to the strategies and takes from them', () => {
   const specFor = (key: StrategyKey): StrategySpec => {
     const found = [pullbackSpec(), ...otherSpecs()].find((spec) => spec.strategyKey === key);
