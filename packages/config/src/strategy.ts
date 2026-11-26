@@ -434,6 +434,9 @@ export function defaultStrategyConfig(key: StrategyKey): StrategyConfig {
       return strategyConfigSchema.parse({
         strategyKey: key,
         ...common,
+        // 0.2.0: the stop limit went from 16 to 25 USD (26 November 2026). A changed config is a new version: the database
+        // keeps the config of 0.1.0 and refuses another config under the same version. 0.1.0 made no signal.
+        version: '0.2.0',
         // The nine votes include the trend and the ADX, so the regime of the engine is not a second filter.
         acceptedRegimes: [
           'TREND_UP',
@@ -460,7 +463,7 @@ export function defaultStrategyConfig(key: StrategyKey): StrategyConfig {
             reward: 0.02,
           },
         },
-        // The first target is 10 to 16 USD away: it takes up to two hours.
+        // The first target is 10 to 25 USD away: it takes up to two hours.
         risk: { ...common.risk, timeStopMin: 120 },
         params: {
           emaFast: 20,
@@ -476,7 +479,7 @@ export function defaultStrategyConfig(key: StrategyKey): StrategyConfig {
           stopBufferAtr: 0.5,
           minStopAtr: 3,
           maxStopAtr: 4.2,
-          maxStopUsd: 16,
+          maxStopUsd: 25,
           slotMin: 30,
           sessionFromMin: 420,
           sessionToMin: 1230,

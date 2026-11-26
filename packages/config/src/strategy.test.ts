@@ -22,7 +22,8 @@ describe('default strategy configs (v0.1.0)', () => {
   it.each(STRATEGY_KEYS)('%s parses and keeps its key', (key) => {
     const config = defaultStrategyConfig(key);
     expect(config.strategyKey).toBe(key);
-    expect(config.version).toBe(STRATEGY_CONFIG_VERSION);
+    // G has its own version: its stop limit changed on 26 November 2026 (0.2.0)
+    expect(config.version).toBe(key === 'confluence' ? '0.2.0' : STRATEGY_CONFIG_VERSION);
     expect(strategyConfigSchema.parse(JSON.parse(JSON.stringify(config)))).toEqual(config);
   });
 

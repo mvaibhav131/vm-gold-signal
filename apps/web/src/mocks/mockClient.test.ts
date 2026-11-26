@@ -1014,7 +1014,7 @@ describe('settings and strategies', () => {
       ['squeeze_retest', '0.1.0', 'FORWARD_TESTING'],
       ['trendline_retest', '0.0.1', 'RESEARCH'],
       ['pattern_breakout', '0.0.1', 'RESEARCH'],
-      ['confluence', '0.1.0', 'RESEARCH'],
+      ['confluence', '0.2.0', 'RESEARCH'],
     ]);
     const rows = (await api.getSignals({ limit: 200 })).items;
     for (const key of ['trend_pullback', 'sweep_reversal', 'squeeze_retest'] as const) {

@@ -63,7 +63,7 @@ export const CONFLUENCE_DEFAULTS: ConfluenceParams = {
   stopBufferAtr: 0.5,
   minStopAtr: 3,
   maxStopAtr: 4.2,
-  maxStopUsd: 16,
+  maxStopUsd: 25,
   slotMin: 30,
   sessionFromMin: 7 * 60,
   sessionToMin: 20 * 60 + 30,

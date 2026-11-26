@@ -280,7 +280,7 @@ const SETUP_CONFIG: Readonly<Record<StrategyKey, Record<string, number | string>
     stopBufferAtr: 0.5,
     minStopAtr: 3,
     maxStopAtr: 4.2,
-    maxStopUsd: 16,
+    maxStopUsd: 25,
     slotMin: 30,
   },
 };
@@ -292,7 +292,7 @@ const VERSIONS: Readonly<Record<StrategyKey, string>> = {
   trendline_retest: '0.0.1',
   pattern_breakout: '0.0.1',
   hourly_trend: '0.1.0',
-  confluence: '0.1.0',
+  confluence: '0.2.0',
 };
 
 /** A, B and C are forward-tested; D, E, F and G have no backtest report yet. */

@@ -219,7 +219,7 @@ describe('strategies', () => {
       ['trendline_retest', '0.0.1', 'RESEARCH'],
       ['pattern_breakout', '0.0.1', 'RESEARCH'],
       ['hourly_trend', '0.1.0', 'RESEARCH'],
-      ['confluence', '0.1.0', 'RESEARCH'],
+      ['confluence', '0.2.0', 'RESEARCH'],
     ]);
   });
 

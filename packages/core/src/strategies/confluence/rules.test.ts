@@ -125,7 +125,8 @@ describe('the trigger candle', () => {
 });
 
 describe('the stop', () => {
-  const P = CONFLUENCE_DEFAULTS;
+  // the arithmetic is tested with a limit of 16 USD, whatever the default is today
+  const P = { ...CONFLUENCE_DEFAULTS, maxStopUsd: 16 };
 
   it('goes beyond the swing by the buffer, and is the distance from the close to that level', () => {
     // swing 4001.5, buffer 0.5 x 2 = 1, so the stop is 4000.5 and the distance 9.5 from 4010... too far for 4.2 ATR (8.4)
@@ -176,7 +177,7 @@ describe('the stop', () => {
 });
 
 describe('the verdict on a stop', () => {
-  const P = CONFLUENCE_DEFAULTS;
+  const P = { ...CONFLUENCE_DEFAULTS, maxStopUsd: 16 };
 
   it('says which limit a skipped stop went over, and how far the setup needed the stop to be', () => {
     // the structure is 9.5 away (4.75 ATR), over the 4.2 ATR
