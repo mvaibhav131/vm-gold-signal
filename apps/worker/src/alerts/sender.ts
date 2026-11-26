@@ -32,8 +32,16 @@ export interface OutboxSenderOptions {
   /** Web Push; without it Web Push rows wait. */
   readonly webpush?: { readonly sink: WebPushSink; readonly subscriptions: PushSubscriptionStore };
   readonly now?: () => number;
-  /** How long the loop sleeps when there is nothing to do. */
+  /** How long the loop sleeps between passes while messages are being handled (and for `busyMs` after the last one). */
   readonly pollMs?: number;
+  /**
+   * How long the loop sleeps when it has been quiet for `busyMs`. Every pass is several statements to the database, so a
+   * fast poll round the clock is most of the traffic of a worker whose database is on another network. A row written by
+   * the worker wakes the loop at once (`wake`); only a row written by another process waits for the next pass.
+   */
+  readonly idlePollMs?: number;
+  /** How long the loop keeps the quick poll after it handled a message: the retries come at 2 s, 5 s and 15 s. */
+  readonly busyMs?: number;
   /** A SENDING row older than this is taken to be left by a process that died. */
   readonly sendingTimeoutMs?: number;
   /** How often rows left SENDING are looked for. */
@@ -47,6 +55,8 @@ export interface OutboxSenderOptions {
   ) => void;
 }
 
+const IDLE_POLL_MS = 5_000;
+const BUSY_MS = 20_000;
 const ERROR_LIMIT = 500;
 const clip = (text: string): string =>
   text.length > ERROR_LIMIT ? `${text.slice(0, ERROR_LIMIT)}...` : text;
@@ -97,11 +107,14 @@ export class OutboxSender {
   private readonly webpush: OutboxSenderOptions['webpush'];
   private readonly now: () => number;
   private readonly pollMs: number;
+  private readonly idlePollMs: number;
+  private readonly busyMs: number;
   private readonly sendingTimeoutMs: number;
   private readonly recoverEveryMs: number;
   private readonly webpushBatch: number;
   private readonly log: NonNullable<OutboxSenderOptions['log']>;
   private lastRecoverAt = Number.NEGATIVE_INFINITY;
+  private busyUntil = Number.NEGATIVE_INFINITY;
   private counters = { sent: 0, retried: 0, dead: 0, expired: 0, recovered: 0, errors: 0 };
   private running = false;
   private loop: Promise<void> | null = null;
@@ -125,12 +138,16 @@ export class OutboxSender {
     this.webpush = options.webpush;
     this.now = options.now ?? Date.now;
     this.pollMs = options.pollMs ?? 500;
+    this.idlePollMs = options.idlePollMs ?? IDLE_POLL_MS;
+    this.busyMs = options.busyMs ?? BUSY_MS;
     this.sendingTimeoutMs = options.sendingTimeoutMs ?? 120_000;
     this.recoverEveryMs = options.recoverEveryMs ?? 60_000;
     this.webpushBatch = options.webpushBatch ?? 20;
     this.log = options.log ?? (() => undefined);
     for (const [name, value] of [
       ['pollMs', this.pollMs],
+      ['idlePollMs', this.idlePollMs],
+      ['busyMs', this.busyMs],
       ['sendingTimeoutMs', this.sendingTimeoutMs],
       ['recoverEveryMs', this.recoverEveryMs],
       ['webpushBatch', this.webpushBatch],
@@ -204,7 +221,12 @@ export class OutboxSender {
       let wait = this.pollMs;
       try {
         const handled = await this.runOnce();
-        if (handled > 0) wait = Math.min(this.pollMs, this.nextTelegramGateMs());
+        if (handled > 0) {
+          this.busyUntil = this.now() + this.busyMs;
+          wait = Math.min(this.pollMs, this.nextTelegramGateMs());
+        } else if (this.now() >= this.busyUntil) {
+          wait = Math.max(this.pollMs, this.idlePollMs);
+        }
       } catch (error) {
         this.counters.errors += 1;
         this.log('error', 'the outbox sender could not finish a pass', {

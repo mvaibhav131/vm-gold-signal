@@ -819,6 +819,38 @@ describe('the loop', () => {
     expect(r.sent).toHaveLength(1);
   });
 
+  it('polls slowly while it is quiet and quickly for a while after a message', async () => {
+    const sender = new OutboxSender({
+      store: r.store,
+      telegram: {
+        transport: new TelegramTransport({
+          client: {
+            sendMessage: (chatId, text) => {
+              r.sent.push({ chatId, text, at: Date.now() });
+              return Promise.resolve({ messageId: r.sent.length });
+            },
+          },
+          minGapMs: 0,
+        }),
+        chatId: () => Promise.resolve(CHAT),
+      },
+      pollMs: 5,
+      idlePollMs: 60_000,
+    });
+    sender.start();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // a row of another process: nobody wakes the loop and it is in its slow sleep
+    await r.store.enqueue([tg('SIGNAL_NEW', 'first', Date.now() + HOUR)], Date.now());
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(r.sent).toHaveLength(0);
+    sender.wake();
+    await waitFor(() => r.sent.length === 1);
+    // it has just handled a message: the next row is found by the quick poll, without a wake
+    await r.store.enqueue([tg('SIGNAL_NEW', 'second', Date.now() + HOUR)], Date.now());
+    await waitFor(() => r.sent.length === 2);
+    await sender.stop();
+  });
+
   it('a failing database is logged and the loop goes on', async () => {
     const logs: string[] = [];
     let fail = true;
@@ -864,6 +896,8 @@ describe('the options', () => {
     for (const change of [
       { pollMs: 0 },
       { pollMs: 1.5 },
+      { idlePollMs: 0 },
+      { busyMs: 0 },
       { sendingTimeoutMs: -1 },
       { recoverEveryMs: 0 },
       { webpushBatch: 0 },

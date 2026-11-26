@@ -96,12 +96,14 @@ export class PostgresOutboxStore implements OutboxStore, PushSubscriptionStore {
   }
 
   async expireOverdue(now: number): Promise<number> {
-    const result = await this.pool.query(
-      `UPDATE notification_outbox
+    const result = await this.pool.query({
+      // named, like the claim: the connection keeps the statement and only the time travels after the first call
+      name: 'outbox-expire',
+      text: `UPDATE notification_outbox
           SET status = 'EXPIRED', last_error = COALESCE(last_error, 'expired before it could be sent')
         WHERE status IN ('PENDING', 'FAILED') AND ${EXPIRY_SQL} <= $1`,
-      [new Date(now)],
-    );
+      values: [new Date(now)],
+    });
     return result.rowCount ?? 0;
   }
 
@@ -118,8 +120,11 @@ export class PostgresOutboxStore implements OutboxStore, PushSubscriptionStore {
         : 'only' in lane
           ? 'AND kind = ANY($3::text[])'
           : 'AND NOT (kind = ANY($3::text[]))';
-    const { rows } = await this.pool.query<EntryRow>(
-      `WITH next AS (
+    // The sender asks every few seconds, round the clock, and the text of this statement is 1.4 KB: it is prepared (named,
+    // one name for each of its three texts), so after the first call on a connection only the values go over the wire.
+    const { rows } = await this.pool.query<EntryRow>({
+      name: `outbox-claim-${lane === undefined ? 'all' : 'only' in lane ? 'only' : 'except'}`,
+      text: `WITH next AS (
          SELECT id FROM notification_outbox
           WHERE channel = $1 AND status IN ('PENDING', 'FAILED')
             AND next_attempt_at <= $2 AND ${EXPIRY_SQL} > $2 ${laneSql}
@@ -133,8 +138,8 @@ export class PostgresOutboxStore implements OutboxStore, PushSubscriptionStore {
        RETURNING ${COLUMNS.split(', ')
          .map((column) => `o.${column}`)
          .join(', ')}`,
-      kinds === null ? [channel, new Date(now)] : [channel, new Date(now), [...kinds]],
-    );
+      values: kinds === null ? [channel, new Date(now)] : [channel, new Date(now), [...kinds]],
+    });
     const row = rows[0];
     return row === undefined ? null : entryOf(row);
   }

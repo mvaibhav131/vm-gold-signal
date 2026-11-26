@@ -207,7 +207,9 @@ runs):
 - After that the pages answer in 12 to 40 ms and the container uses 1 to 2 % of its CPU at rest.
 - Memory peaked at 210 MiB. (In a 256 MB container the same two programs peaked at 255 MiB: too tight.)
 - Database connections: 6 for the api and 2 for the worker at a pool of 6, hence `DATABASE_POOL_MAX=5`.
-- Network: about 8 KB/s in and 5 KB/s out, about 0.4 GB a day out.
+- Network: the worker sends about 1.1 KB/s to the database, about 0.1 GB a day (measured on 26 Nov 2026 by counting the
+  bytes at the socket; the api and the open dashboards add what they send to the browsers). The free Hobby workspace of
+  Render has 5 GB of outbound traffic a month, so this has to stay under about 0.16 GB a day (section 7).
 - `docker stop` took 1.3 s with exit code 0.
 - The size of the data: 3 months of candles are 13 MB; ticks are about 1.6 a second at 219 bytes a row with the indexes, so
   the 14 days that are kept are about 290 MB, which fits the 1 GB.
@@ -216,8 +218,9 @@ Run for real: Aiven (PostgreSQL 18, DigitalOcean) with the migrations and the fa
 ALIVE, Telegram delivering a test message and a real market-spike alert, the website live on Render with HTTPS, HSTS and a
 content policy, the login made, UptimeRobot monitoring it.
 
-**Not verified on Render itself**: that Render does not count a service that writes to a database all day as "uncommonly
-high service-initiated traffic" (its documentation says it may suspend such a service); that it accepts a monitor that
+**Not verified on Render itself**: whether the rule on "uncommonly high service-initiated traffic" (its documentation says
+it may suspend such a service) ever applies to a worker that writes to a database all day (the suspension of 24 Nov 2026
+was the 5 GB limit, section 7); that it accepts a monitor that
 keeps the service awake; how often it restarts a free service; and that its 0.1 CPU behaves like the limit of Docker.
 Aiven's own backups on the free plan (how many, for how long) were not checked: this way has no backup of its own (the
 encrypted nightly backups belong to the server way). The candles can be imported again from the HistData files; the
@@ -225,6 +228,14 @@ ticks of the last 14 days exist only in the database.
 
 ## 7. What went wrong on the way (and is fixed)
 
+- **Render suspended the service on 24 Nov 2026 (03:09 IST), 7.4 days after it started: the free 5 GB of outbound
+  bandwidth a month of the Hobby workspace was used up.** Render's mail: the free 5 GB resets next month and the service
+  resumes then; or add a card (then 100 GB more cost $15) or upgrade. With the database on Aiven every byte the worker
+  sends to it is outbound traffic. The cause was mostly the outbox sender: it asked the database every 500 ms with a
+  statement of 1.4 KB (about 0.4 GB a day), on top of the ticks. The fix: the sender sleeps 5 s when it is quiet (a row that
+  the worker writes wakes it at once) and its statements are prepared. Measured on the real database over 3 minutes
+  each, the worker sent 6.4 KB/s before (0.56 GB a day) and 1.1 KB/s after (0.10 GB a day). To watch it: Render, Billing,
+  Monthly included usage. The ticks (about 0.4 KB/s) are what is left, with the other polls of the worker.
 - **A migration as a non-superuser.** `0005` grants `pg_read_all_data`, which Aiven's admin cannot: a fallback file runs
   after that refusal.
 - **A builder that ignores `COPY --chmod`**: the entry script had no executable bit ("Permission denied"). The Dockerfile
