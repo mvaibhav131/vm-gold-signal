@@ -80,6 +80,21 @@ vi.mock('../strategies/bandReversion/tracker', () => ({
 vi.mock('../strategies/sessionBreakout/tracker', () => ({
   SessionBreakoutStrategy: spy.fake('session_breakout', ['update', 'evaluate']),
 }));
+vi.mock('../strategies/donchianBreakout/tracker', () => ({
+  DonchianBreakoutStrategy: spy.fake('donchian_breakout', ['update', 'evaluate']),
+}));
+vi.mock('../strategies/ichimokuCloud/tracker', () => ({
+  IchimokuCloudStrategy: spy.fake('ichimoku_cloud', ['update', 'evaluate']),
+}));
+vi.mock('../strategies/heikinSar/tracker', () => ({
+  HeikinSarStrategy: spy.fake('heikin_sar', ['update', 'evaluate']),
+}));
+vi.mock('../strategies/fibPullback/tracker', () => ({
+  FibPullbackStrategy: spy.fake('fib_pullback', ['update', 'evaluate']),
+}));
+vi.mock('../strategies/rsiDivergence/tracker', () => ({
+  RsiDivergenceStrategy: spy.fake('rsi_divergence', ['update', 'evaluate']),
+}));
 
 const KEYS: readonly StrategyKey[] = [
   'trend_pullback',
@@ -93,6 +108,11 @@ const KEYS: readonly StrategyKey[] = [
   'trend_momentum',
   'band_reversion',
   'session_breakout',
+  'donchian_breakout',
+  'ichimoku_cloud',
+  'heikin_sar',
+  'fib_pullback',
+  'rsi_divergence',
 ];
 
 /** The strategies that take the candle of every timeframe through `update(tf, candle)` and ignore the ones they do not read. */
@@ -104,6 +124,11 @@ const UPDATE_WITH_TF: readonly StrategyKey[] = [
   'trend_momentum',
   'band_reversion',
   'session_breakout',
+  'donchian_breakout',
+  'ichimoku_cloud',
+  'heikin_sar',
+  'fib_pullback',
+  'rsi_divergence',
 ];
 
 /** The runner reads the key and the parameters of a spec and nothing else. */
@@ -134,6 +159,11 @@ const ROUTES: Readonly<Record<StrategyKey, Readonly<Record<EngineTimeframe, stri
   trend_momentum: { '5m': 'update', '15m': 'update', '1h': 'update' },
   band_reversion: { '5m': 'update', '15m': 'update', '1h': 'update' },
   session_breakout: { '5m': 'update', '15m': 'update', '1h': 'update' },
+  donchian_breakout: { '5m': 'update', '15m': 'update', '1h': 'update' },
+  ichimoku_cloud: { '5m': 'update', '15m': 'update', '1h': 'update' },
+  heikin_sar: { '5m': 'update', '15m': 'update', '1h': 'update' },
+  fib_pullback: { '5m': 'update', '15m': 'update', '1h': 'update' },
+  rsi_divergence: { '5m': 'update', '15m': 'update', '1h': 'update' },
 };
 
 const callsOf = (strategy: string, method?: string): Call[] =>
@@ -209,6 +239,11 @@ describe('runnerOf: what a strategy found', () => {
     ['trend_momentum', { trend1h: 'UP' }, null, null],
     ['band_reversion', { band: 4000 }, null, null],
     ['session_breakout', { session: 'LONDON' }, null, null],
+    ['donchian_breakout', { channelHigh: 4010 }, null, null],
+    ['ichimoku_cloud', { trigger: 'TK_CROSS' }, null, null],
+    ['heikin_sar', { sar: 4000 }, null, null],
+    ['fib_pullback', { legStart: 4000 }, null, null],
+    ['rsi_divergence', { price1: 4000 }, null, null],
   ] as const)(
     '%s gives the setup with its facts as the source',
     (key, facts, sweptLevelId, structureTarget) => {

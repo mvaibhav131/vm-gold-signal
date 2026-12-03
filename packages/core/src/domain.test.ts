@@ -10,8 +10,8 @@ describe('domain vocabularies', () => {
     }
   });
 
-  it('has one strategy per doc strategy (A to E), the two that were added later (F retired, G) and the four paper strategies H to K', () => {
-    expect(domain.STRATEGY_KEYS).toHaveLength(11);
+  it('has one strategy per doc strategy (A to E), the two that were added later (F retired, G) and the nine paper strategies H to P', () => {
+    expect(domain.STRATEGY_KEYS).toHaveLength(16);
   });
 
   it('retires the hourly paper strategy: its key stays (old signals read), but it is not active', () => {
@@ -27,10 +27,24 @@ describe('domain vocabularies', () => {
       'trend_momentum',
       'band_reversion',
       'session_breakout',
+      'donchian_breakout',
+      'ichimoku_cloud',
+      'heikin_sar',
+      'fib_pullback',
+      'rsi_divergence',
     ]);
     expect(domain.isRetiredStrategy('hourly_trend')).toBe(true);
     expect(domain.isRetiredStrategy('trend_pullback')).toBe(false);
     for (const key of domain.RETIRED_STRATEGY_KEYS) expect(domain.STRATEGY_KEYS).toContain(key);
+  });
+
+  it('starts the alerts on for every active strategy but the two in shadow mode (D and E)', () => {
+    expect(domain.SHADOW_STRATEGY_KEYS).toEqual(['trendline_retest', 'pattern_breakout']);
+    expect(domain.STRATEGY_KEYS.filter((key) => !domain.alertsOnByDefault(key))).toEqual([
+      'trendline_retest',
+      'pattern_breakout',
+      'hourly_trend',
+    ]);
   });
 
   it('has the nine blocking gates of the signal engine', () => {

@@ -318,6 +318,56 @@ const SETUP_CONFIG: Readonly<Record<StrategyKey, Record<string, number | string>
     minStopAtr: 1.5,
     maxStopAtr: 4,
   },
+  donchian_breakout: {
+    donchianPeriod: 20,
+    minBodyAtr: 0.5,
+    minAdx: 18,
+    maxChoppiness: 55,
+    minStopAtr: 1.5,
+    maxStopAtr: 3.5,
+    slotMin: 30,
+  },
+  ichimoku_cloud: {
+    tenkanPeriod: 9,
+    kijunPeriod: 26,
+    spanBPeriod: 52,
+    displacement: 26,
+    maxCloudDistanceAtr: 4,
+    minStopAtr: 1.5,
+    maxStopAtr: 3.5,
+    slotMin: 30,
+  },
+  heikin_sar: {
+    sarStep: 0.02,
+    sarMax: 0.2,
+    flipWithin: 3,
+    minStreak: 2,
+    maxOpposingWickRatio: 0.35,
+    minAdx: 15,
+    minStopAtr: 1.5,
+    maxStopAtr: 3.5,
+    slotMin: 30,
+  },
+  fib_pullback: {
+    swingK: 3,
+    minLegAtr: 3,
+    zoneFrom: 0.382,
+    zoneTo: 0.705,
+    maxLegAgeCandles: 60,
+    maxRsi: 60,
+    minStopAtr: 1.5,
+    maxStopAtr: 3.5,
+  },
+  rsi_divergence: {
+    swingK: 2,
+    minPivotGapCandles: 6,
+    maxPivotGapCandles: 60,
+    minPriceDiffAtr: 0.15,
+    minRsiDiff: 3,
+    rsiExtreme: 40,
+    minStopAtr: 1.5,
+    maxStopAtr: 3.5,
+  },
 };
 
 const VERSIONS: Readonly<Record<StrategyKey, string>> = {
@@ -332,9 +382,14 @@ const VERSIONS: Readonly<Record<StrategyKey, string>> = {
   trend_momentum: '0.1.0',
   band_reversion: '0.1.0',
   session_breakout: '0.1.0',
+  donchian_breakout: '0.1.0',
+  ichimoku_cloud: '0.1.0',
+  heikin_sar: '0.1.0',
+  fib_pullback: '0.1.0',
+  rsi_divergence: '0.1.0',
 };
 
-/** A, B and C are forward-tested; D, E, F and the paper strategies G to K have no backtest report yet. */
+/** A, B and C are forward-tested; D, E, F and the paper strategies G to P have no backtest report yet. */
 const STATUSES: Readonly<Record<StrategyKey, StrategyStatus>> = {
   trend_pullback: 'FORWARD_TESTING',
   sweep_reversal: 'FORWARD_TESTING',
@@ -347,6 +402,11 @@ const STATUSES: Readonly<Record<StrategyKey, StrategyStatus>> = {
   trend_momentum: 'RESEARCH',
   band_reversion: 'RESEARCH',
   session_breakout: 'RESEARCH',
+  donchian_breakout: 'RESEARCH',
+  ichimoku_cloud: 'RESEARCH',
+  heikin_sar: 'RESEARCH',
+  fib_pullback: 'RESEARCH',
+  rsi_divergence: 'RESEARCH',
 };
 
 export const strategyVersion = (key: StrategyKey): string => VERSIONS[key];

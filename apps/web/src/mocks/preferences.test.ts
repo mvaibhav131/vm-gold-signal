@@ -27,7 +27,7 @@ function storage(initial?: string) {
 }
 
 describe('the default settings', () => {
-  it('show times in IST in English, alert on A, B, C, G, K and J, and warn instead of block', () => {
+  it('show times in IST in English, alert on every active strategy but D and E, and warn instead of block', () => {
     const settings = defaultSettings();
     expect(settings.displayTz).toBe('Asia/Kolkata');
     expect(settings.locale).toBe('en');
@@ -36,8 +36,15 @@ describe('the default settings', () => {
       'sweep_reversal',
       'squeeze_retest',
       'confluence',
+      'level_reaction',
       'trend_momentum',
+      'band_reversion',
       'session_breakout',
+      'donchian_breakout',
+      'ichimoku_cloud',
+      'heikin_sar',
+      'fib_pullback',
+      'rsi_divergence',
     ]);
     expect(Object.values(settings.advisoryGates)).toEqual(['warn', 'warn', 'warn', 'warn']);
     expect(settings.alerts.telegram.enabled).toBe(true);

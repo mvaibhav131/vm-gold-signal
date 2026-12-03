@@ -115,7 +115,7 @@ describe('mock client data follows the contracts', () => {
     expect(snapshot.engine.status).toBe('RUNNING');
   });
 
-  it('lists the ten active strategies (the retired one is left out), alerts on for A, B, C, G, K and J, none validated', async () => {
+  it('lists the fifteen active strategies (the retired one is left out), alerts on for all but D and E, none validated', async () => {
     const strategies = await client().getStrategies();
     expect(strategies.map((s) => s.key)).toEqual([...ACTIVE_STRATEGY_KEYS]);
     expect(strategies.map((s) => s.key)).not.toContain('hourly_trend');
@@ -124,8 +124,15 @@ describe('mock client data follows the contracts', () => {
       'sweep_reversal',
       'squeeze_retest',
       'confluence',
+      'level_reaction',
       'trend_momentum',
+      'band_reversion',
       'session_breakout',
+      'donchian_breakout',
+      'ichimoku_cloud',
+      'heikin_sar',
+      'fib_pullback',
+      'rsi_divergence',
     ]);
     expect(strategies.some((s) => s.status === 'VALIDATED')).toBe(false);
   });
@@ -1021,6 +1028,11 @@ describe('settings and strategies', () => {
       ['trend_momentum', '0.1.0', 'RESEARCH'],
       ['band_reversion', '0.1.0', 'RESEARCH'],
       ['session_breakout', '0.1.0', 'RESEARCH'],
+      ['donchian_breakout', '0.1.0', 'RESEARCH'],
+      ['ichimoku_cloud', '0.1.0', 'RESEARCH'],
+      ['heikin_sar', '0.1.0', 'RESEARCH'],
+      ['fib_pullback', '0.1.0', 'RESEARCH'],
+      ['rsi_divergence', '0.1.0', 'RESEARCH'],
     ]);
     const rows = (await api.getSignals({ limit: 200 })).items;
     for (const key of ['trend_pullback', 'sweep_reversal', 'squeeze_retest'] as const) {

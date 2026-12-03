@@ -28,7 +28,7 @@ describe('defaultSettings', () => {
     ]);
   });
 
-  it('switches strategy alerts on for A, B, C, G, K and J, and off for D, E, H, I and the retired F', () => {
+  it('switches strategy alerts on for every active strategy but the two in shadow mode (D and E), and off for the retired F', () => {
     expect(defaultSettings().strategyAlerts).toEqual({
       trend_pullback: 'on',
       sweep_reversal: 'on',
@@ -37,10 +37,15 @@ describe('defaultSettings', () => {
       pattern_breakout: 'off',
       hourly_trend: 'off',
       confluence: 'on',
-      level_reaction: 'off',
+      level_reaction: 'on',
       trend_momentum: 'on',
-      band_reversion: 'off',
+      band_reversion: 'on',
       session_breakout: 'on',
+      donchian_breakout: 'on',
+      ichimoku_cloud: 'on',
+      heikin_sar: 'on',
+      fib_pullback: 'on',
+      rsi_divergence: 'on',
     });
     expect(Object.keys(defaultSettings().strategyAlerts)).toEqual([...STRATEGY_KEYS]);
   });

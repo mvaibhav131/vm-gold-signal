@@ -141,10 +141,15 @@ describe('the strategies on Postgres', () => {
       pattern_breakout: 'off',
       hourly_trend: 'off',
       confluence: 'on',
-      level_reaction: 'off',
+      level_reaction: 'on',
       trend_momentum: 'on',
-      band_reversion: 'off',
+      band_reversion: 'on',
       session_breakout: 'on',
+      donchian_breakout: 'on',
+      ichimoku_cloud: 'on',
+      heikin_sar: 'on',
+      fib_pullback: 'on',
+      rsi_divergence: 'on',
     });
     const other = await api.send({
       method: 'PATCH',

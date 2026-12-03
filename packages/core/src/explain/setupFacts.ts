@@ -2,11 +2,16 @@ import type {
   BandReversionFacts,
   ConfluenceFacts,
   ConfluenceVote,
+  DonchianBreakoutFacts,
+  FibPullbackFacts,
+  HeikinSarFacts,
   HourlyTrendFacts,
+  IchimokuCloudFacts,
   LevelReactionFacts,
   LevelKind,
   PatternBreakoutFacts,
   PullbackFacts,
+  RsiDivergenceFacts,
   SessionBreakoutFacts,
   SqueezeFacts,
   SweepFacts,
@@ -30,7 +35,12 @@ export type SetupSource =
   | { readonly strategyKey: 'level_reaction'; readonly facts: LevelReactionFacts }
   | { readonly strategyKey: 'trend_momentum'; readonly facts: TrendMomentumFacts }
   | { readonly strategyKey: 'band_reversion'; readonly facts: BandReversionFacts }
-  | { readonly strategyKey: 'session_breakout'; readonly facts: SessionBreakoutFacts };
+  | { readonly strategyKey: 'session_breakout'; readonly facts: SessionBreakoutFacts }
+  | { readonly strategyKey: 'donchian_breakout'; readonly facts: DonchianBreakoutFacts }
+  | { readonly strategyKey: 'ichimoku_cloud'; readonly facts: IchimokuCloudFacts }
+  | { readonly strategyKey: 'heikin_sar'; readonly facts: HeikinSarFacts }
+  | { readonly strategyKey: 'fib_pullback'; readonly facts: FibPullbackFacts }
+  | { readonly strategyKey: 'rsi_divergence'; readonly facts: RsiDivergenceFacts };
 
 const LEVEL_TEXT: Readonly<Record<LevelKind, string>> = {
   PDH: 'high of the day before',
@@ -309,6 +319,128 @@ function sessionBreakoutLines(f: SessionBreakoutFacts): SetupFactLines {
 }
 
 /** The strategy's own facts as explanation lines. Real prices, never mirrored. */
+function donchianBreakoutLines(f: DonchianBreakoutFacts): SetupFactLines {
+  return {
+    structure: [
+      {
+        label: 'Donchian channel (20 candles)',
+        value: `${priceText(f.channelLow)} to ${priceText(f.channelHigh)}`,
+      },
+      {
+        label: 'Trend',
+        value: `ADX ${fixedText(f.adx, 0)} (+DI ${fixedText(f.plusDI, 0)} / -DI ${fixedText(f.minusDI, 0)}), choppiness ${fixedText(f.choppiness, 0)}`,
+      },
+    ],
+    trigger: [
+      {
+        label: 'Break',
+        value: `closed ${atrText(f.breakAtr)} beyond the channel, body ${atrText(f.bodyAtr)}`,
+      },
+      {
+        label: 'Stop',
+        value: `the middle of the channel, ${fixedText(f.stopAtr, 1)} x ATR (${priceText(f.stopUsd)} USD) from the close`,
+      },
+    ],
+  };
+}
+
+/** The strategy's own facts as explanation lines. Real prices, never mirrored. */
+function ichimokuCloudLines(f: IchimokuCloudFacts): SetupFactLines {
+  return {
+    structure: [
+      {
+        label: 'Cloud',
+        value: `${priceText(f.cloudBottom)} to ${priceText(f.cloudTop)}, the close is ${atrText(f.distanceAtr)} beyond it`,
+      },
+      {
+        label: 'Lagging span',
+        value: `the close is ${atrText(f.chikouAtr)} beyond the close 26 candles ago`,
+      },
+    ],
+    trigger: [
+      {
+        label: f.trigger === 'TK_CROSS' ? 'Tenkan / Kijun cross' : 'Break of the cloud',
+        value: `Tenkan ${priceText(f.tenkan)}, Kijun ${priceText(f.kijun)}`,
+      },
+      {
+        label: 'Stop',
+        value: `beyond the Kijun or the cloud, ${fixedText(f.stopAtr, 1)} x ATR (${priceText(f.stopUsd)} USD) from the close`,
+      },
+    ],
+  };
+}
+
+/** The strategy's own facts as explanation lines. Real prices, never mirrored. */
+function heikinSarLines(f: HeikinSarFacts): SetupFactLines {
+  const flip =
+    f.flippedCandlesAgo === 0 ? 'on this candle' : `${String(f.flippedCandlesAgo)} candle(s) ago`;
+  return {
+    structure: [
+      {
+        label: 'Trend 5m',
+        value: `the close is on the right side of the EMA 50 (${priceText(f.ema)}), ADX ${fixedText(f.adx, 0)}`,
+      },
+    ],
+    trigger: [
+      { label: 'Parabolic SAR', value: `flipped ${flip}, now at ${priceText(f.sar)}` },
+      {
+        label: 'Heikin-Ashi',
+        value: `${String(f.haStreak)} candle(s) in a row, wick against the trade ${percentText(f.haOpposingWick)} of the range`,
+      },
+      {
+        label: 'Stop',
+        value: `beyond the SAR, ${fixedText(f.stopAtr, 1)} x ATR (${priceText(f.stopUsd)} USD) from the close`,
+      },
+    ],
+  };
+}
+
+/** The strategy's own facts as explanation lines. Real prices, never mirrored. */
+function fibPullbackLines(f: FibPullbackFacts): SetupFactLines {
+  return {
+    structure: [
+      {
+        label: 'Leg',
+        value: `${priceText(f.legStart)} to ${priceText(f.legEnd)}, ${fixedText(f.legAtr, 1)} x ATR long; the swings point ${f.structure === 'UP' ? 'up' : f.structure === 'DOWN' ? 'down' : 'sideways'}`,
+      },
+      { label: 'Pullback', value: `${percentText(f.retracement)} of the leg` },
+    ],
+    trigger: [
+      {
+        label: 'Candle',
+        value: `closed back with a wick of ${percentText(f.wickRatio)} of its range, RSI ${fixedText(f.rsi, 0)}`,
+      },
+      {
+        label: 'Stop',
+        value: `beyond the extreme of the candle, ${fixedText(f.stopAtr, 1)} x ATR (${priceText(f.stopUsd)} USD) from the close`,
+      },
+    ],
+  };
+}
+
+/** The strategy's own facts as explanation lines. Real prices, never mirrored. */
+function rsiDivergenceLines(f: RsiDivergenceFacts): SetupFactLines {
+  return {
+    structure: [
+      {
+        label: 'Swings',
+        value: `${priceText(f.price1)} then ${priceText(f.price2)} (${atrText(f.priceDiffAtr)} further), ${String(f.gapCandles)} candles apart`,
+      },
+    ],
+    trigger: [
+      {
+        label: 'RSI divergence',
+        value: `RSI ${fixedText(f.rsi1, 0)} at the first swing, ${fixedText(f.rsi2, 0)} at the second`,
+      },
+      {
+        label: 'Stop',
+        value: `beyond the second swing, ${fixedText(f.stopAtr, 1)} x ATR (${priceText(f.stopUsd)} USD) from the close`,
+      },
+    ],
+  };
+}
+
+/** The strategy's own facts as explanation lines. Real prices, never mirrored. */
 export function setupFacts(source: SetupSource): SetupFactLines {
   switch (source.strategyKey) {
     case 'trend_pullback':
@@ -333,5 +465,15 @@ export function setupFacts(source: SetupSource): SetupFactLines {
       return bandReversionLines(source.facts);
     case 'session_breakout':
       return sessionBreakoutLines(source.facts);
+    case 'donchian_breakout':
+      return donchianBreakoutLines(source.facts);
+    case 'ichimoku_cloud':
+      return ichimokuCloudLines(source.facts);
+    case 'heikin_sar':
+      return heikinSarLines(source.facts);
+    case 'fib_pullback':
+      return fibPullbackLines(source.facts);
+    case 'rsi_divergence':
+      return rsiDivergenceLines(source.facts);
   }
 }

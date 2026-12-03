@@ -224,6 +224,11 @@ describe('strategies', () => {
       ['trend_momentum', '0.1.0', 'RESEARCH'],
       ['band_reversion', '0.1.0', 'RESEARCH'],
       ['session_breakout', '0.1.0', 'RESEARCH'],
+      ['donchian_breakout', '0.1.0', 'RESEARCH'],
+      ['ichimoku_cloud', '0.1.0', 'RESEARCH'],
+      ['heikin_sar', '0.1.0', 'RESEARCH'],
+      ['fib_pullback', '0.1.0', 'RESEARCH'],
+      ['rsi_divergence', '0.1.0', 'RESEARCH'],
     ]);
   });
 

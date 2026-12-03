@@ -3,10 +3,15 @@ import type { StrategySpec, StrategyStatus } from '@vmgs/core';
 import { advisoryModesOf, gateParamsOf, requiredTimeframes } from './gateParams';
 import { bandReversionParamsOf } from './bandReversionParams';
 import { confluenceParamsOf } from './confluenceParams';
+import { donchianBreakoutParamsOf } from './donchianBreakoutParams';
+import { fibPullbackParamsOf } from './fibPullbackParams';
+import { heikinSarParamsOf } from './heikinSarParams';
 import { hourlyTrendParamsOf } from './hourlyTrendParams';
+import { ichimokuCloudParamsOf } from './ichimokuCloudParams';
 import { levelReactionParamsOf } from './levelReactionParams';
 import { patternBreakoutParamsOf } from './patternBreakoutParams';
 import { qualityWeightsOf, riskParamsOf } from './riskParams';
+import { rsiDivergenceParamsOf } from './rsiDivergenceParams';
 import { sessionBreakoutParamsOf } from './sessionBreakoutParams';
 import { squeezeRetestParamsOf } from './squeezeRetestParams';
 import type { StrategyConfig } from './strategy';
@@ -67,5 +72,19 @@ export function strategySpecOf(config: StrategyConfig, status: StrategyStatus): 
         strategyKey: config.strategyKey,
         params: sessionBreakoutParamsOf(config),
       };
+    case 'donchian_breakout':
+      return {
+        ...common,
+        strategyKey: config.strategyKey,
+        params: donchianBreakoutParamsOf(config),
+      };
+    case 'ichimoku_cloud':
+      return { ...common, strategyKey: config.strategyKey, params: ichimokuCloudParamsOf(config) };
+    case 'heikin_sar':
+      return { ...common, strategyKey: config.strategyKey, params: heikinSarParamsOf(config) };
+    case 'fib_pullback':
+      return { ...common, strategyKey: config.strategyKey, params: fibPullbackParamsOf(config) };
+    case 'rsi_divergence':
+      return { ...common, strategyKey: config.strategyKey, params: rsiDivergenceParamsOf(config) };
   }
 }

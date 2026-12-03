@@ -325,12 +325,17 @@ describe('PATCH /settings on Postgres', () => {
         'trend_momentum',
         'band_reversion',
         'session_breakout',
+        'donchian_breakout',
+        'ichimoku_cloud',
+        'heikin_sar',
+        'fib_pullback',
+        'rsi_divergence',
       ].map((key) => store.patch({ strategyAlerts: { [key]: 'off' } }, T0)),
     );
-    expect(results).toHaveLength(11);
+    expect(results).toHaveLength(16);
     expect(rollbacks).toBe(0);
     expect(Object.values((await getSettings()).strategyAlerts)).toEqual(
-      Array.from({ length: 11 }, () => 'off'),
+      Array.from({ length: 16 }, () => 'off'),
     );
   });
 

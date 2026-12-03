@@ -267,6 +267,11 @@ test.describe('the system', () => {
       'trend_momentum',
       'band_reversion',
       'session_breakout',
+      'donchian_breakout',
+      'ichimoku_cloud',
+      'heikin_sar',
+      'fib_pullback',
+      'rsi_divergence',
     ]) {
       await expect(page.getByTestId(`strategy-row-${key}`)).toBeVisible();
     }

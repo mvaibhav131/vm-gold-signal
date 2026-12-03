@@ -56,6 +56,11 @@ export const STRATEGY_KEYS = [
   'trend_momentum',
   'band_reversion',
   'session_breakout',
+  'donchian_breakout',
+  'ichimoku_cloud',
+  'heikin_sar',
+  'fib_pullback',
+  'rsi_divergence',
 ] as const;
 export type StrategyKey = (typeof STRATEGY_KEYS)[number];
 
@@ -73,6 +78,21 @@ export const ACTIVE_STRATEGY_KEYS: readonly StrategyKey[] = STRATEGY_KEYS.filter
 
 export function isRetiredStrategy(key: StrategyKey): boolean {
   return RETIRED_STRATEGY_KEYS.includes(key);
+}
+
+/**
+ * Strategies that run in shadow mode: they make signals and evidence, but their Telegram alerts start off (D and E: their replay on
+ * 2022 to 2024 gave 28 signals in 3 years and none have come live). Every other active strategy alerts by default; the owner can switch
+ * any of them in Settings.
+ */
+export const SHADOW_STRATEGY_KEYS: readonly StrategyKey[] = [
+  'trendline_retest',
+  'pattern_breakout',
+];
+
+/** The default of the alert switch of a strategy: on for every active strategy that is not in shadow mode. */
+export function alertsOnByDefault(key: StrategyKey): boolean {
+  return !isRetiredStrategy(key) && !SHADOW_STRATEGY_KEYS.includes(key);
 }
 
 export const STRATEGY_STATUSES = [

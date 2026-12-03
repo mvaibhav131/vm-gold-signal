@@ -399,6 +399,130 @@ const sessionBreakoutSchema = z.strictObject({
     ),
 });
 
+// The five paper strategies of the second round (L to P of 02_Signal_Engine section 7.9): each reads one more family of indicators or
+// of structure, on the 5m chart, with the stop in ATR(5m) and no limit in dollars.
+const stopBand = {
+  stopBufferAtr,
+  minStopAtr: atrMultiple,
+  maxStopAtr: atrMultiple,
+};
+const slotMin = z.int().min(5).max(1440);
+const stopBandRefine = (p: { minStopAtr: number; maxStopAtr: number }) =>
+  p.minStopAtr < p.maxStopAtr;
+const slotRefine = (p: { slotMin: number }) => p.slotMin % 5 === 0 && 1440 % p.slotMin === 0;
+
+// Strategy L: the close beyond the Donchian channel of the last candles, with a strong body, in a trending market.
+const donchianBreakoutSchema = z.strictObject({
+  strategyKey: z.literal('donchian_breakout'),
+  ...commonShape,
+  params: z
+    .strictObject({
+      donchianPeriod: candleCount,
+      atrPeriod: candleCount,
+      adxPeriod: candleCount,
+      choppinessPeriod: z.int().min(2).max(1000),
+      minBreakAtr: z.number().min(0).max(20),
+      minBodyAtr: z.number().min(0).max(20),
+      closeZone: fraction,
+      minAdx: z.number().min(0).max(100),
+      maxChoppiness: z.number().min(0).max(100),
+      ...stopBand,
+      slotMin,
+    })
+    .refine(stopBandRefine, 'minStopAtr must be below maxStopAtr')
+    .refine(slotRefine, 'slotMin must be a multiple of 5 that divides a day'),
+});
+
+// Strategy M: the Ichimoku cloud on the 5m chart (the Tenkan over the Kijun, or the break of the cloud).
+const ichimokuCloudSchema = z.strictObject({
+  strategyKey: z.literal('ichimoku_cloud'),
+  ...commonShape,
+  params: z
+    .strictObject({
+      tenkanPeriod: candleCount,
+      kijunPeriod: candleCount,
+      spanBPeriod: candleCount,
+      displacement: candleCount,
+      atrPeriod: candleCount,
+      maxCloudDistanceAtr: atrMultiple,
+      ...stopBand,
+      slotMin,
+    })
+    .refine(
+      (p) => p.tenkanPeriod < p.kijunPeriod,
+      'the Tenkan period must be shorter than the Kijun period',
+    )
+    .refine(stopBandRefine, 'minStopAtr must be below maxStopAtr')
+    .refine(slotRefine, 'slotMin must be a multiple of 5 that divides a day'),
+});
+
+// Strategy N: the Parabolic SAR flips to the side of the trade, with Heikin-Ashi candles and the EMA 50 agreeing.
+const heikinSarSchema = z.strictObject({
+  strategyKey: z.literal('heikin_sar'),
+  ...commonShape,
+  params: z
+    .strictObject({
+      atrPeriod: candleCount,
+      adxPeriod: candleCount,
+      emaPeriod: candleCount,
+      sarStep: z.number().positive().max(1),
+      sarMax: z.number().positive().max(1),
+      flipWithin: z.int().nonnegative().max(50),
+      minStreak: z.int().positive().max(50),
+      maxOpposingWickRatio: z.number().min(0).max(1),
+      minAdx: z.number().min(0).max(100),
+      ...stopBand,
+      slotMin,
+    })
+    .refine((p) => p.sarStep <= p.sarMax, 'sarStep must not be over sarMax')
+    .refine(stopBandRefine, 'minStopAtr must be below maxStopAtr')
+    .refine(slotRefine, 'slotMin must be a multiple of 5 that divides a day'),
+});
+
+// Strategy O: the pullback of the last swing leg into 38.2 to 70.5 percent of it, ended by a candle that closes up.
+const fibPullbackSchema = z.strictObject({
+  strategyKey: z.literal('fib_pullback'),
+  ...commonShape,
+  params: z
+    .strictObject({
+      atrPeriod: candleCount,
+      rsiPeriod: candleCount,
+      swingK: z.int().min(1).max(20),
+      minLegAtr: atrMultiple,
+      zoneFrom: z.number().min(0).lt(1),
+      zoneTo: z.number().gt(0).lt(1),
+      maxLegAgeCandles: candleCount,
+      minCloseLocation: z.number().min(0).max(1),
+      maxRsi: z.number().min(0).max(100),
+      ...stopBand,
+    })
+    .refine((p) => p.zoneFrom < p.zoneTo, 'zoneFrom must be below zoneTo')
+    .refine(stopBandRefine, 'minStopAtr must be below maxStopAtr'),
+});
+
+// Strategy P: two swing lows (highs) with the price further and the RSI better (worse): a divergence, seen when the second swing is confirmed.
+const rsiDivergenceSchema = z.strictObject({
+  strategyKey: z.literal('rsi_divergence'),
+  ...commonShape,
+  params: z
+    .strictObject({
+      atrPeriod: candleCount,
+      rsiPeriod: candleCount,
+      swingK: z.int().min(1).max(20),
+      minPivotGapCandles: z.int().nonnegative().max(1000),
+      maxPivotGapCandles: candleCount,
+      minPriceDiffAtr: z.number().min(0).max(20),
+      minRsiDiff: z.number().min(0).max(100),
+      rsiExtreme: z.number().min(0).lt(50),
+      ...stopBand,
+    })
+    .refine(
+      (p) => p.minPivotGapCandles <= p.maxPivotGapCandles,
+      'minPivotGapCandles must not be over maxPivotGapCandles',
+    )
+    .refine(stopBandRefine, 'minStopAtr must be below maxStopAtr'),
+});
+
 /** The immutable config of one strategy version, stored as strategy_versions.config. */
 export const strategyConfigSchema = z.discriminatedUnion('strategyKey', [
   trendPullbackSchema,
@@ -412,6 +536,11 @@ export const strategyConfigSchema = z.discriminatedUnion('strategyKey', [
   trendMomentumSchema,
   bandReversionSchema,
   sessionBreakoutSchema,
+  donchianBreakoutSchema,
+  ichimokuCloudSchema,
+  heikinSarSchema,
+  fibPullbackSchema,
+  rsiDivergenceSchema,
 ]);
 export type StrategyConfig = z.infer<typeof strategyConfigSchema>;
 
@@ -773,6 +902,140 @@ export function defaultStrategyConfig(key: StrategyKey): StrategyConfig {
           stopBufferAtr: 0.2,
           minStopAtr: 1.5,
           maxStopAtr: 4,
+        },
+      });
+    case 'donchian_breakout':
+      return strategyConfigSchema.parse({
+        strategyKey: key,
+        ...paperCommon({
+          trend: 0.25,
+          structure: 0.15,
+          trigger: 0.25,
+          volatility: 0.12,
+          execution: 0.02,
+          sessionMacro: 0.19,
+          reward: 0.02,
+        }),
+        params: {
+          donchianPeriod: 20,
+          atrPeriod: 14,
+          adxPeriod: 14,
+          choppinessPeriod: 14,
+          minBreakAtr: 0.1,
+          minBodyAtr: 0.5,
+          closeZone: 0.3,
+          minAdx: 18,
+          maxChoppiness: 55,
+          stopBufferAtr: 0.2,
+          minStopAtr: 1.5,
+          maxStopAtr: 3.5,
+          slotMin: 30,
+        },
+      });
+    case 'ichimoku_cloud':
+      return strategyConfigSchema.parse({
+        strategyKey: key,
+        ...paperCommon({
+          trend: 0.35,
+          structure: 0.15,
+          trigger: 0.15,
+          volatility: 0.1,
+          execution: 0.02,
+          sessionMacro: 0.21,
+          reward: 0.02,
+        }),
+        params: {
+          tenkanPeriod: 9,
+          kijunPeriod: 26,
+          spanBPeriod: 52,
+          displacement: 26,
+          atrPeriod: 14,
+          maxCloudDistanceAtr: 4,
+          stopBufferAtr: 0.2,
+          minStopAtr: 1.5,
+          maxStopAtr: 3.5,
+          slotMin: 30,
+        },
+      });
+    case 'heikin_sar':
+      return strategyConfigSchema.parse({
+        strategyKey: key,
+        ...paperCommon({
+          trend: 0.25,
+          structure: 0.1,
+          trigger: 0.3,
+          volatility: 0.1,
+          execution: 0.02,
+          sessionMacro: 0.21,
+          reward: 0.02,
+        }),
+        params: {
+          atrPeriod: 14,
+          adxPeriod: 14,
+          emaPeriod: 50,
+          sarStep: 0.02,
+          sarMax: 0.2,
+          flipWithin: 3,
+          minStreak: 2,
+          maxOpposingWickRatio: 0.35,
+          minAdx: 15,
+          stopBufferAtr: 0.2,
+          minStopAtr: 1.5,
+          maxStopAtr: 3.5,
+          slotMin: 30,
+        },
+      });
+    case 'fib_pullback':
+      return strategyConfigSchema.parse({
+        strategyKey: key,
+        ...paperCommon({
+          trend: 0.2,
+          structure: 0.3,
+          trigger: 0.2,
+          volatility: 0.05,
+          execution: 0.02,
+          sessionMacro: 0.21,
+          reward: 0.02,
+        }),
+        params: {
+          atrPeriod: 14,
+          rsiPeriod: 14,
+          swingK: 3,
+          minLegAtr: 3,
+          zoneFrom: 0.382,
+          zoneTo: 0.705,
+          maxLegAgeCandles: 60,
+          minCloseLocation: 0.5,
+          maxRsi: 60,
+          stopBufferAtr: 0.2,
+          minStopAtr: 1.5,
+          maxStopAtr: 3.5,
+        },
+      });
+    case 'rsi_divergence':
+      return strategyConfigSchema.parse({
+        strategyKey: key,
+        ...paperCommon({
+          trend: 0.05,
+          structure: 0.2,
+          trigger: 0.35,
+          volatility: 0.15,
+          execution: 0.02,
+          sessionMacro: 0.21,
+          reward: 0.02,
+        }),
+        params: {
+          atrPeriod: 14,
+          rsiPeriod: 14,
+          swingK: 2,
+          minPivotGapCandles: 6,
+          maxPivotGapCandles: 60,
+          minPriceDiffAtr: 0.15,
+          minRsiDiff: 3,
+          rsiExtreme: 40,
+          stopBufferAtr: 0.2,
+          minStopAtr: 1.5,
+          maxStopAtr: 3.5,
         },
       });
   }

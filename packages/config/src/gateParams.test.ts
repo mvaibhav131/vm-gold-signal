@@ -12,12 +12,17 @@ import { describe, expect, it } from 'vitest';
 import { advisoryModesOf, gateParamsOf, requiredTimeframes } from './gateParams';
 import { defaultStrategyConfig } from './strategy';
 
-/** The paper strategies of December 2026 (H to K): a stop that the strategy keeps in ATR(5m), so a gate wide enough for it. */
+/** The paper strategies of December 2026 (H to P): a stop that the strategy keeps in ATR(5m), so a gate wide enough for it. */
 const PAPER_KEYS = [
   'level_reaction',
   'trend_momentum',
   'band_reversion',
   'session_breakout',
+  'donchian_breakout',
+  'ichimoku_cloud',
+  'heikin_sar',
+  'fib_pullback',
+  'rsi_divergence',
 ] as const;
 
 describe('the gates of a strategy config, as the engine reads them', () => {

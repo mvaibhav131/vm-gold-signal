@@ -4,9 +4,14 @@ import type { SetupSource } from '../explain/setupFacts';
 import type { ConfluenceSkip } from '../strategies/confluence/types';
 import { BandReversionStrategy } from '../strategies/bandReversion/tracker';
 import { ConfluenceStrategy } from '../strategies/confluence/tracker';
+import { DonchianBreakoutStrategy } from '../strategies/donchianBreakout/tracker';
+import { FibPullbackStrategy } from '../strategies/fibPullback/tracker';
+import { HeikinSarStrategy } from '../strategies/heikinSar/tracker';
 import { HourlyTrendStrategy } from '../strategies/hourlyTrend/tracker';
+import { IchimokuCloudStrategy } from '../strategies/ichimokuCloud/tracker';
 import { LevelReactionStrategy } from '../strategies/levelReaction/tracker';
 import { PatternBreakoutStrategy } from '../strategies/patternBreakout/tracker';
+import { RsiDivergenceStrategy } from '../strategies/rsiDivergence/tracker';
 import { SessionBreakoutStrategy } from '../strategies/sessionBreakout/tracker';
 import { SqueezeRetestStrategy } from '../strategies/squeezeRetest/tracker';
 import { SweepReversalStrategy } from '../strategies/sweepReversal/tracker';
@@ -287,6 +292,106 @@ export function runnerOf(spec: StrategySpec): StrategyRunner {
             : {
                 setup,
                 source: { strategyKey: 'session_breakout', facts: setup.facts },
+                sweptLevelId: null,
+                structureTarget: null,
+              };
+        },
+      };
+    }
+    case 'donchian_breakout': {
+      const strategy = new DonchianBreakoutStrategy(spec.params);
+      return {
+        key: spec.strategyKey,
+        push: (tf, candle) => {
+          strategy.update(tf, candle);
+        },
+        find: () => {
+          const setup = strategy.evaluate()?.setup ?? null;
+          return setup === null
+            ? null
+            : {
+                setup,
+                source: { strategyKey: 'donchian_breakout', facts: setup.facts },
+                sweptLevelId: null,
+                structureTarget: null,
+              };
+        },
+      };
+    }
+    case 'ichimoku_cloud': {
+      const strategy = new IchimokuCloudStrategy(spec.params);
+      return {
+        key: spec.strategyKey,
+        push: (tf, candle) => {
+          strategy.update(tf, candle);
+        },
+        find: () => {
+          const setup = strategy.evaluate()?.setup ?? null;
+          return setup === null
+            ? null
+            : {
+                setup,
+                source: { strategyKey: 'ichimoku_cloud', facts: setup.facts },
+                sweptLevelId: null,
+                structureTarget: null,
+              };
+        },
+      };
+    }
+    case 'heikin_sar': {
+      const strategy = new HeikinSarStrategy(spec.params);
+      return {
+        key: spec.strategyKey,
+        push: (tf, candle) => {
+          strategy.update(tf, candle);
+        },
+        find: () => {
+          const setup = strategy.evaluate()?.setup ?? null;
+          return setup === null
+            ? null
+            : {
+                setup,
+                source: { strategyKey: 'heikin_sar', facts: setup.facts },
+                sweptLevelId: null,
+                structureTarget: null,
+              };
+        },
+      };
+    }
+    case 'fib_pullback': {
+      const strategy = new FibPullbackStrategy(spec.params);
+      return {
+        key: spec.strategyKey,
+        push: (tf, candle) => {
+          strategy.update(tf, candle);
+        },
+        find: () => {
+          const setup = strategy.evaluate()?.setup ?? null;
+          return setup === null
+            ? null
+            : {
+                setup,
+                source: { strategyKey: 'fib_pullback', facts: setup.facts },
+                sweptLevelId: null,
+                structureTarget: null,
+              };
+        },
+      };
+    }
+    case 'rsi_divergence': {
+      const strategy = new RsiDivergenceStrategy(spec.params);
+      return {
+        key: spec.strategyKey,
+        push: (tf, candle) => {
+          strategy.update(tf, candle);
+        },
+        find: () => {
+          const setup = strategy.evaluate()?.setup ?? null;
+          return setup === null
+            ? null
+            : {
+                setup,
+                source: { strategyKey: 'rsi_divergence', facts: setup.facts },
                 sweptLevelId: null,
                 structureTarget: null,
               };

@@ -48,6 +48,11 @@ describe('backtestCommand', () => {
       'trend_momentum',
       'band_reversion',
       'session_breakout',
+      'donchian_breakout',
+      'ichimoku_cloud',
+      'heikin_sar',
+      'fib_pullback',
+      'rsi_divergence',
     ]);
   });
 

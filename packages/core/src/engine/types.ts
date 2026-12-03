@@ -17,8 +17,13 @@ import type { BucketDims } from '../stats/evidence';
 import type { PatternBreakoutParams } from '../strategies/patternBreakout/types';
 import type { BandReversionParams } from '../strategies/bandReversion/types';
 import type { ConfluenceParams } from '../strategies/confluence/types';
+import type { DonchianBreakoutParams } from '../strategies/donchianBreakout/types';
+import type { FibPullbackParams } from '../strategies/fibPullback/types';
+import type { HeikinSarParams } from '../strategies/heikinSar/types';
 import type { HourlyTrendParams } from '../strategies/hourlyTrend/types';
+import type { IchimokuCloudParams } from '../strategies/ichimokuCloud/types';
 import type { LevelReactionParams } from '../strategies/levelReaction/types';
+import type { RsiDivergenceParams } from '../strategies/rsiDivergence/types';
 import type { SessionBreakoutParams } from '../strategies/sessionBreakout/types';
 import type { SqueezeRetestParams } from '../strategies/squeezeRetest/types';
 import type { SweepReversalParams } from '../strategies/sweepReversal/types';
@@ -66,6 +71,11 @@ export type StrategySpec = SpecBase &
     | { readonly strategyKey: 'trend_momentum'; readonly params: TrendMomentumParams }
     | { readonly strategyKey: 'band_reversion'; readonly params: BandReversionParams }
     | { readonly strategyKey: 'session_breakout'; readonly params: SessionBreakoutParams }
+    | { readonly strategyKey: 'donchian_breakout'; readonly params: DonchianBreakoutParams }
+    | { readonly strategyKey: 'ichimoku_cloud'; readonly params: IchimokuCloudParams }
+    | { readonly strategyKey: 'heikin_sar'; readonly params: HeikinSarParams }
+    | { readonly strategyKey: 'fib_pullback'; readonly params: FibPullbackParams }
+    | { readonly strategyKey: 'rsi_divergence'; readonly params: RsiDivergenceParams }
   );
 
 /** A setup that a strategy found on the newest 5m candle, with the context the statistics key needs. */

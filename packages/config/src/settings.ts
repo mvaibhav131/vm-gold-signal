@@ -2,8 +2,8 @@ import {
   NEWS_TOPICS,
   NOTIFICATION_KINDS,
   STRATEGY_KEYS,
+  alertsOnByDefault,
   type NewsTopic,
-  type StrategyKey,
 } from '@vmgs/core';
 import {
   engineStateSchema,
@@ -11,16 +11,6 @@ import {
   type EngineState,
   type Settings,
 } from '@vmgs/contracts';
-
-/** Strategies A, B, C, G, K and J alert by default; D, E, H and I stay silent (H and I lost on the TRAIN replay), and the retired F does not alert. */
-const ALERTS_ON: readonly StrategyKey[] = [
-  'trend_pullback',
-  'sweep_reversal',
-  'squeeze_retest',
-  'confluence',
-  'trend_momentum',
-  'session_breakout',
-];
 
 function switches<K extends string>(
   keys: readonly K[],
@@ -35,8 +25,9 @@ function switches<K extends string>(
 /**
  * The runtime settings a fresh database starts with (app_settings). They are the documented
  * defaults: IST display, English messages, alerts from Moderate (65+), every advisory flag only
- * warns, strategy alerts on for A, B, C and G, news alerts from HIGH impact on every topic.
- * Web Push stays off until a device subscribes.
+ * warns, strategy alerts on for every active strategy except the two in shadow mode (D and E; the
+ * retired F has none), news alerts from HIGH impact on every topic. Web Push stays off until a
+ * device subscribes.
  */
 export function defaultSettings(): Settings {
   return settingsSchema.parse({
@@ -47,7 +38,7 @@ export function defaultSettings(): Settings {
       webpush: { enabled: false, minGrade: 'Moderate' },
     },
     advisoryGates: { newsWindow: 'warn', rollover: 'warn', offHours: 'warn', nearLevel: 'warn' },
-    strategyAlerts: switches(STRATEGY_KEYS, (key) => ALERTS_ON.includes(key)),
+    strategyAlerts: switches(STRATEGY_KEYS, alertsOnByDefault),
     newsAlerts: {
       minImpact: 'HIGH',
       topics: switches<NewsTopic>(NEWS_TOPICS, () => true),

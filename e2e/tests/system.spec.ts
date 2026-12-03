@@ -171,11 +171,11 @@ test.describe('E12 system: health and the engine', () => {
 });
 
 test.describe('E12 system: strategies', () => {
-  test('lists the ten active strategies with the status that was earned, and the two switches', async ({
+  test('lists the fifteen active strategies with the status that was earned, and the two switches', async ({
     page,
   }) => {
     await openSystem(page, { tab: 'strategies' });
-    await expect(page.getByTestId(/^strategy-row-/)).toHaveCount(10);
+    await expect(page.getByTestId(/^strategy-row-/)).toHaveCount(15);
     await expect(page.getByTestId('strategy-row-hourly_trend')).toHaveCount(0);
     for (const key of ['trend_pullback', 'sweep_reversal', 'squeeze_retest']) {
       await expect(page.getByTestId(`strategy-status-${key}`)).toHaveText('Forward testing');
@@ -188,6 +188,11 @@ test.describe('E12 system: strategies', () => {
       'trend_momentum',
       'band_reversion',
       'session_breakout',
+      'donchian_breakout',
+      'ichimoku_cloud',
+      'heikin_sar',
+      'fib_pullback',
+      'rsi_divergence',
     ]) {
       await expect(page.getByTestId(`strategy-status-${key}`)).toHaveText('Research');
     }

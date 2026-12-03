@@ -15,6 +15,11 @@ export const STRATEGY_NAMES: Readonly<Record<StrategyKey, string>> = {
   trend_momentum: 'Trend Momentum',
   band_reversion: 'Band Reversion',
   session_breakout: 'Session Breakout',
+  donchian_breakout: 'Donchian Breakout',
+  ichimoku_cloud: 'Ichimoku Cloud',
+  heikin_sar: 'Heikin-Ashi SAR',
+  fib_pullback: 'Fibonacci Pullback',
+  rsi_divergence: 'RSI Divergence',
 };
 
 /** The seven evidence groups of the quality score, in the words of 02_Signal_Engine section 8. */

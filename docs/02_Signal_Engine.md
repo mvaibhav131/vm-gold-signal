@@ -280,7 +280,7 @@ Accepted regimes: all (the nine votes include the trend and the ADX, so the regi
 - Quality weights (the bands of the execution and reward groups are made for stops of 0.8 to 2 ATR): trend 0.30, trigger 0.20, session and macro 0.21, volatility 0.15, structure 0.10, execution and reward 0.02 each.
 
 ### Alert policy by strategy status
-Every signal is always recorded and tracked. Whether it is also sent to Telegram is a per-strategy alert switch (Settings, `strategyAlerts`). Defaults: ON for A, B, C, G, K and J (the messages carry the `FORWARD-TEST` label until a strategy is `VALIDATED`), OFF for D and E until their first backtest report (B28) is reviewed, and OFF for H and I (their TRAIN replay is negative, 7.8). The owner can switch any strategy on or off at any time. A strategy whose alerts are off still runs in shadow mode, so its evidence builds up without notifications. A strategy that is added after the settings were stored takes its default switch (`settingsWithDefaults` of `packages/config`).
+Every signal is always recorded and tracked. Whether it is also sent to Telegram is a per-strategy alert switch (Settings, `strategyAlerts`). Defaults: ON for every active strategy (A, B, C, G and the paper strategies H to P; the messages carry the `FORWARD-TEST` label until a strategy is `VALIDATED`), except D and E, which stay OFF until their first backtest report (B28) is reviewed (`SHADOW_STRATEGY_KEYS` in `packages/core/src/domain.ts`); the retired F has none. The owner can switch any strategy on or off at any time. A strategy whose alerts are off still runs in shadow mode, so its evidence builds up without notifications. A strategy that is added after the settings were stored takes its default switch (`settingsWithDefaults` of `packages/config`).
 
 ### 7.1 Strategy A, details (B15)
 
@@ -463,11 +463,61 @@ Together that is about 2.3 signals a trading day, and no strategy has a positive
 | H level_reaction | 1.3 | 0 | none: the best score was 63 |
 | A to E | 0.6 | 0 | none |
 
-With H to K, 1 and 2 December would have had about 5 signals instead of 2, and 19 November about 19. The expectation is therefore **3 to 5 a day on an ordinary day, 10 or more on a hot trending day, 1 to 3 on a quiet one**: it follows the market, not a number. H and I fit the quality score badly (their score is 45 to 55): they stay in the code, nearly silent, and their alerts are **off by default** because of the TRAIN result; J and K alert (about 9 more messages a day with 4 messages a signal; the switches are in Settings, the System page).
+With H to K, 1 and 2 December would have had about 5 signals instead of 2, and 19 November about 19. The expectation is therefore **3 to 5 a day on an ordinary day, 10 or more on a hot trending day, 1 to 3 on a quiet one**: it follows the market, not a number. H and I fit the quality score badly (their score is 45 to 55): they stay in the code, nearly silent. Their alerts were first set off because of the TRAIN result, and the owner asked for every alert on (3 December): all of H to K alert now (about 9 more messages a day with 4 messages a signal; the switches are in Settings, the System page).
 
-**Statistics.** Eleven strategies are looked at now (ten run). The more are tried, the more likely one looks good by luck: a strategy is not promoted on a forward sample of a few weeks, and the multiple-comparison cost (section 15) counts all of them. The sample of H to K is the signals in `signals`, with the stats of each strategy as for the others.
+**Statistics.** Sixteen strategies exist now (fifteen run; see 7.9 for L to P). The more are tried, the more likely one looks good by luck: a strategy is not promoted on a forward sample of a few weeks, and the multiple-comparison cost (section 15) counts all of them. The sample of H to K is the signals in `signals`, with the stats of each strategy as for the others.
 
 **To review in the research phases.** The quality inputs of H to K (feed the sweep slot of the structure group with the penetration and the wick of H and with the distance outside the band of I: it would let their setups be scored for what they are, and it is a change of the scoring), the weights, the levels of H (the Asian range and the round numbers), the 180-minute window of J, the slots, and whether H and I should be retired after a forward sample (their TRAIN result is negative).
+
+### 7.9 Strategies L to P (five more paper strategies, one idea each)
+
+Code: one folder each in `packages/core/src/strategies` (`donchianBreakout`, `ichimokuCloud`, `heikinSar`, `fibPullback`, `rsiDivergence`: `types`, `rules`, `tracker`, `index`) with the stop helper `paperShared.ts`, and `donchianBreakoutParamsOf`, `ichimokuCloudParamsOf`, `heikinSarParamsOf`, `fibPullbackParamsOf`, `rsiDivergenceParamsOf` in `packages/config`. The keys are `donchian_breakout` (L), `ichimoku_cloud` (M), `heikin_sar` (N), `fib_pullback` (O) and `rsi_divergence` (P), all version `0.1.0`, status `RESEARCH`. They read the 5m candles only; SELL is the exact mirror of BUY (the tests run the mirrored market).
+
+**Why they exist, and what they are not.** After H to K the owner asked for more strategies, from other families of indicators, so that 9 to 11 signals a day come and the forward data shows which one works. Same as H to K: **paper** strategies, no new finding, and the price data of 2022 to 2024 has held no edge in any study (`reports/yield-study-20261025.md`, 7.7). More signals from the same price are not more edge: they are more trades that pay the spread, and they come together (all of them follow or fade the same move).
+
+| Key | Idea | Rules (all in the strategy config) |
+|---|---|---|
+| L `donchian_breakout` | Close beyond the channel | The close is at least 0.1 ATR beyond the highest high (lowest low) of the last 20 candles; a body of at least 0.5 ATR that closes in the outer 30 percent of its range; ADX at least 18 with the directional line of the trade over the other; choppiness index (14) at most 55. Stop at the middle of the channel. Slot of 30 minutes |
+| M `ichimoku_cloud` | The cloud (9, 26, 52, 26) | The price is over the cloud (under it for a SELL) and the Tenkan crosses over the Kijun, or the price comes out of the cloud with the Tenkan already over the Kijun; the close is over the Kijun, the lagging span agrees (the close is over the close 26 candles ago), the cloud ahead points the same way, and the close is at most 4 ATR beyond the cloud. Stop beyond the nearer of the Kijun and the edge of the cloud. Slot of 30 minutes |
+| N `heikin_sar` | Parabolic SAR flip with Heikin-Ashi | The SAR (0.02, 0.2) flipped to the side of the trade on this candle or within 3 candles before; the Heikin-Ashi candle has had the colour of the trade for 2 candles and a wick against it of at most 35 percent of its range; the close is on the trade's side of the EMA 50; ADX at least 15. Stop beyond the SAR. Slot of 30 minutes |
+| O `fib_pullback` | Pullback of a swing leg | A leg (a swing low and the swing high after it, swings of 3 candles each side) of at least 3 ATR, at most 60 candles old, with swings that do not point against the trade; a candle that did not pass the end of the leg nor break its start, whose low retraced 38.2 to 70.5 percent of it, and that closes up in the upper half of its range with RSI at most 60. Stop beyond the extreme of that candle. One setup for each leg and side |
+| P `rsi_divergence` | Price against the RSI | Two swing lows (2 candles each side) 6 to 60 candles apart, the second at least 0.15 ATR lower with an RSI at least 3 points higher, and an RSI of at most 40 at the first; seen on the candle that confirms the second swing, if it closes up (SELL: two swing highs, the second higher with a lower RSI). Stop beyond the second swing. One setup for each divergence |
+
+**Shared.** As H to K: the stop is in ATR(5m), 1.5 up to 3.5 ATR from the close with no dollar limit; TP1 is 1R, exit profile EP1_PARTIAL; the gate `STOP_OK` takes 1.2 to 4.5 ATR; the quality score is the same one with the minimum of 65 and **untuned** weights of their own (guesses, in `defaultStrategyConfig`). Their facts are in the explanation lines of a signal (the cloud, the channel, the leg, the swings).
+
+**What the TRAIN replay says** (2022 to 2024, spread 0.20 USD, scenario A; `reports/backtest-20261203-081208.md`, `-081333.md`, `-081438.md`, `-081619.md` and `-081756.md`, one line each in `reports/experiments.jsonl`; VALIDATION and TEST were not read; the gate says FAIL for all five):
+
+| Strategy | Setups | Signals (a trading day) | Win rate A | Expectancy A / B / C (R) | Profit factor A | Setups stopped by quality |
+|---|---|---|---|---|---|---|
+| L donchian_breakout | 9,199 | 2,361 (3.0) | 44.7 percent (43 to 47) | -0.091 / -0.106 / -0.149 | 0.79 | 5,773 (63 percent) |
+| M ichimoku_cloud | 5,315 | 842 (1.1) | 46.5 percent (43 to 50) | -0.047 / -0.005 / -0.103 | 0.90 | 4,182 (79 percent) |
+| N heikin_sar | 23,051 | 3,047 (3.9) | 46.1 percent (44 to 48) | -0.059 / -0.058 / -0.112 | 0.86 | 17,387 (75 percent) |
+| O fib_pullback | 13,967 | 1,294 (1.7) | 45.1 percent (42 to 48) | -0.107 / -0.184 / -0.187 | 0.80 | 10,972 (79 percent) |
+| P rsi_divergence | 620 | 78 (0.1) | 33.8 percent (24 to 45) | -0.314 / -0.194 / -0.307 | 0.44 | 528 (85 percent) |
+
+No strategy has a positive expectancy; L, O and P are clearly negative, M and N are close to zero minus the cost. The spread of the replay is 18 percent of ATR(5m) of those years and today it is about 5 percent, so about 0.03 R of each trade is cost that is not there today: the expectation is about zero to slightly negative, before luck, and 12 trades a day add the cost 12 times.
+
+**What the stored live candles say** (a replay of the 5m, 15m and 1h candles in the database, 19 November to 3 December, every strategy on its own; the service was stopped from 24 November to 1 December, so there are 6 days of candles, the last one half a day; no calendar in the replay, so the news part of the score is left out; counts only, no result was followed):
+
+| Strategy | Setups a day | Signals a day |
+|---|---|---|
+| G confluence | 3.3 | 3.0 (about 2 with the calendar, see 7.8) |
+| K trend_momentum | 2.0 | 1.6 |
+| J session_breakout | 1.0 | 0.6 |
+| I band_reversion | 2.7 | 0.14 |
+| H level_reaction | 1.3 | 0 |
+| L donchian_breakout | 7.6 | 3.1 |
+| M ichimoku_cloud | 3.3 | 1.1 |
+| N heikin_sar | 13 | 4.6 |
+| O fib_pullback | 7.1 | 2.9 |
+| P rsi_divergence | 0.9 | 0.14 |
+| A to E | 0.6 | 0 |
+
+Together: 43 and 31 signals on the hot trending days of 19 and 20 November, 12 on 23 November, 17 on 1 December, 9 on 2 December, and 8 on the half day of 3 December. So the expectation is **about 9 to 17 signals on an ordinary day, 30 or more on a hot trending day, fewer on a quiet one** (it follows the market, not a number), and with 4 messages a signal that is 40 to 70 Telegram messages on an ordinary day, and more on a hot one. N gives a third of them. The levers, none used: the switch of each strategy in Settings, `alerts.telegram.minGrade` Strong (75, keeps the better ones), and the slot or the streak of N.
+
+**Statistics.** Sixteen strategies exist (fifteen run), and the signals are in the same direction at the same time most of the time, so they are not independent: 20 signals in an hour are one bet 20 times. The multiple-comparison cost (section 15) counts all of them. None is promoted on a forward sample of a few weeks.
+
+**To review in the research phases.** The quality weights of L to P (untuned; N, O, L and M lose 63 to 79 percent of their setups to the quality score, which was made for 5m pullbacks), the quality inputs (they are the generic ones, not the leg of O or the divergence of P), the 30-minute slots, whether P (0.1 a day, the worst result) should be retired, and the correlation between strategies.
 
 ## 8. Quality score
 

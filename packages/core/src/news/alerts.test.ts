@@ -73,6 +73,11 @@ const SETTINGS: AlertSettings = {
     trend_momentum: 'off',
     band_reversion: 'off',
     session_breakout: 'off',
+    donchian_breakout: 'off',
+    ichimoku_cloud: 'off',
+    heikin_sar: 'off',
+    fib_pullback: 'off',
+    rsi_divergence: 'off',
   },
   newsAlerts: NEWS_ALERTS,
 };

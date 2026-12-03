@@ -6,7 +6,7 @@ import {
   type Settings,
   type SettingsPatch,
 } from '@vmgs/contracts';
-import { NEWS_TOPICS, STRATEGY_KEYS, type StrategyKey } from '@vmgs/core';
+import { NEWS_TOPICS, STRATEGY_KEYS, alertsOnByDefault, type StrategyKey } from '@vmgs/core';
 import { z } from 'zod';
 
 import { mergeSettingsPatch } from '../data/settingsPatch';
@@ -14,15 +14,8 @@ import { mergeSettingsPatch } from '../data/settingsPatch';
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
-/** Strategies A, B, C, G, K and J alert by default; D, E, H and I stay in shadow mode (the retired F alerts no more). */
-export const ALERTS_ON: readonly StrategyKey[] = [
-  'trend_pullback',
-  'sweep_reversal',
-  'squeeze_retest',
-  'confluence',
-  'trend_momentum',
-  'session_breakout',
-];
+/** Every active strategy alerts by default, except the two in shadow mode (D and E) and the retired F. */
+export const ALERTS_ON: readonly StrategyKey[] = STRATEGY_KEYS.filter(alertsOnByDefault);
 
 export function defaultSettings(): Settings {
   return settingsSchema.parse({
