@@ -20,11 +20,31 @@ export interface PoolOptions {
    * this CA: TLS verification is never switched off (01_HLD section 8).
    */
   ca?: string | undefined;
+  /**
+   * A query that has no answer after this many milliseconds fails with "Query read timeout" and its connection is
+   * dropped, instead of waiting for ever. Without it a connection that died without a word (a network that drops
+   * packets between two hosts) holds its query until the operating system gives up, which was minutes on 1 December 2026.
+   */
+  queryTimeoutMs?: number | undefined;
+  /** TCP keep-alive probes on a connection that is idle for this many milliseconds, so that a dead one is noticed. */
+  keepAliveMs?: number | undefined;
 }
+
+/** What the long-running programs (the worker and the api) use: a query that takes longer than 30 s is not a query that will answer. */
+export const RUNTIME_POOL = { queryTimeoutMs: 30_000, keepAliveMs: 10_000 } as const;
 
 /** A PEM kept in an environment variable on one line has `\n` for its line breaks. */
 export function pemOf(text: string): string {
   return `${text.replaceAll('\\n', '\n').trim()}\n`;
+}
+
+export interface PoolSettings {
+  connectionString: string;
+  max: number;
+  ssl?: { ca: string; rejectUnauthorized: true };
+  query_timeout?: number;
+  keepAlive?: true;
+  keepAliveInitialDelayMillis?: number;
 }
 
 /**
@@ -32,12 +52,23 @@ export function pemOf(text: string): string {
  * gives ends in `?sslmode=require`, and the driver would let that override the options) and the connection is TLS
  * with the certificate checked against the CA and the host name checked as well.
  */
-export function poolConfigOf(
-  connectionString: string,
-  options: PoolOptions = {},
-): { connectionString: string; max: number; ssl?: { ca: string; rejectUnauthorized: true } } {
+export function poolConfigOf(connectionString: string, options: PoolOptions = {}): PoolSettings {
   const max = options.max ?? 10;
-  if (options.ca === undefined) return { connectionString, max };
+  for (const [name, value] of [
+    ['queryTimeoutMs', options.queryTimeoutMs],
+    ['keepAliveMs', options.keepAliveMs],
+  ] as const) {
+    if (value !== undefined && !(Number.isInteger(value) && value > 0)) {
+      throw new RangeError(`${name} must be a whole number of milliseconds above zero`);
+    }
+  }
+  const timing: Partial<PoolSettings> = {
+    ...(options.queryTimeoutMs === undefined ? {} : { query_timeout: options.queryTimeoutMs }),
+    ...(options.keepAliveMs === undefined
+      ? {}
+      : { keepAlive: true as const, keepAliveInitialDelayMillis: options.keepAliveMs }),
+  };
+  if (options.ca === undefined) return { connectionString, max, ...timing };
   const url = new URL(connectionString);
   for (const key of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'uselibpqcompat']) {
     url.searchParams.delete(key);
@@ -46,6 +77,7 @@ export function poolConfigOf(
     connectionString: url.toString(),
     max,
     ssl: { ca: pemOf(options.ca), rejectUnauthorized: true },
+    ...timing,
   };
 }
 

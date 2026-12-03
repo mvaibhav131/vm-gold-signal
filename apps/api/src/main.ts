@@ -1,5 +1,5 @@
 import { apiEnvSchema, parseEnv, siteOriginOf } from '@vmgs/config';
-import { createPool, loadMigrations } from '@vmgs/db';
+import { RUNTIME_POOL, createPool, loadMigrations } from '@vmgs/db';
 
 import { buildApp } from './app';
 import { SecretHasher, PRODUCTION_ARGON } from './auth/hasher';
@@ -24,6 +24,7 @@ async function main(): Promise<void> {
   const pool = createPool(env.DATABASE_URL_API, {
     max: env.DATABASE_POOL_MAX ?? 10,
     ca: env.DATABASE_CA_PEM,
+    ...RUNTIME_POOL,
   });
   const store = new PostgresAuthStore(pool);
   const service = new AuthService({

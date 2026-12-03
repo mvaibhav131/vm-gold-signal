@@ -2,7 +2,7 @@ import { defaultStrategyConfig, strategySpecOf, workerEnvSchema, parseEnv } from
 import { ACTIVE_STRATEGY_KEYS, TRADED_SYMBOL, mergeNewsWindows, unrealisedR } from '@vmgs/core';
 import { Feed } from '@vmgs/feed';
 import { BiquoteProvider } from '@vmgs/feed';
-import { createPool } from '@vmgs/db';
+import { RUNTIME_POOL, createPool } from '@vmgs/db';
 
 import { HealthWatcher } from './alerts/health';
 import { PostgresHealthStore } from './alerts/postgresHealthStore';
@@ -67,6 +67,7 @@ async function main(): Promise<void> {
   const pool = createPool(env.DATABASE_URL_WORKER, {
     max: env.DATABASE_POOL_MAX ?? 8,
     ca: env.DATABASE_CA_PEM,
+    ...RUNTIME_POOL,
   });
   let resolveStop: (reason: StopReason) => void = () => undefined;
   const stopRequested = new Promise<StopReason>((resolve) => {

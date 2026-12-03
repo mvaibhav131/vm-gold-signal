@@ -236,6 +236,16 @@ ticks of the last 14 days exist only in the database.
   the worker writes wakes it at once) and its statements are prepared. Measured on the real database over 3 minutes
   each, the worker sent 6.4 KB/s before (0.56 GB a day) and 1.1 KB/s after (0.10 GB a day). To watch it: Render, Billing,
   Monthly included usage. The ticks (about 0.4 KB/s) are what is left, with the other polls of the worker.
+- **An entry alert that was never sent (1 Dec 2026, 23:30 IST).** The signal was made at 18:00:03 UTC, but the outbox row
+  was never claimed (0 attempts) and expired after its 3 minutes; a market-spike alert made 90 seconds later was sent 7.6
+  minutes late. The rest of the worker went on (the ticks came with a latency of 1.4 s at most), so one loop waited on
+  the database: a query on a connection that had died without a word has no end until the operating system gives up. The
+  pool had no limit for it. Now every query of the worker and of the api fails after 30 s ("Query read timeout") and its
+  connection is dropped (`RUNTIME_POOL` in `packages/db/src/pool.ts`), the sender logs the error and tries again, and TCP
+  keep-alive probes an idle connection after 10 s. Tested on a server that never answers (without the limit the test
+  waits for ever) and on the real Aiven database (a 35 s query failed at 30.0 s and the pool went on). The real cause of
+  that one stall was not seen (the Render logs of that minute were not read): if it happens again, the line "the outbox
+  sender could not finish a pass" with the error is in the log.
 - **A migration as a non-superuser.** `0005` grants `pg_read_all_data`, which Aiven's admin cannot: a fallback file runs
   after that refusal.
 - **A builder that ignores `COPY --chmod`**: the entry script had no executable bit ("Permission denied"). The Dockerfile
