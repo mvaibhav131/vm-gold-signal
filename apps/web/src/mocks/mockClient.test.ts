@@ -115,7 +115,7 @@ describe('mock client data follows the contracts', () => {
     expect(snapshot.engine.status).toBe('RUNNING');
   });
 
-  it('lists the six active strategies (the retired one is left out), alerts on for A, B, C and G only, none validated', async () => {
+  it('lists the ten active strategies (the retired one is left out), alerts on for A, B, C, G, K and J, none validated', async () => {
     const strategies = await client().getStrategies();
     expect(strategies.map((s) => s.key)).toEqual([...ACTIVE_STRATEGY_KEYS]);
     expect(strategies.map((s) => s.key)).not.toContain('hourly_trend');
@@ -124,6 +124,8 @@ describe('mock client data follows the contracts', () => {
       'sweep_reversal',
       'squeeze_retest',
       'confluence',
+      'trend_momentum',
+      'session_breakout',
     ]);
     expect(strategies.some((s) => s.status === 'VALIDATED')).toBe(false);
   });
@@ -1015,6 +1017,10 @@ describe('settings and strategies', () => {
       ['trendline_retest', '0.0.1', 'RESEARCH'],
       ['pattern_breakout', '0.0.1', 'RESEARCH'],
       ['confluence', '0.2.0', 'RESEARCH'],
+      ['level_reaction', '0.1.0', 'RESEARCH'],
+      ['trend_momentum', '0.1.0', 'RESEARCH'],
+      ['band_reversion', '0.1.0', 'RESEARCH'],
+      ['session_breakout', '0.1.0', 'RESEARCH'],
     ]);
     const rows = (await api.getSignals({ limit: 200 })).items;
     for (const key of ['trend_pullback', 'sweep_reversal', 'squeeze_retest'] as const) {

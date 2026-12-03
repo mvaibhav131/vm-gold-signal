@@ -280,7 +280,7 @@ Accepted regimes: all (the nine votes include the trend and the ADX, so the regi
 - Quality weights (the bands of the execution and reward groups are made for stops of 0.8 to 2 ATR): trend 0.30, trigger 0.20, session and macro 0.21, volatility 0.15, structure 0.10, execution and reward 0.02 each.
 
 ### Alert policy by strategy status
-Every signal is always recorded and tracked. Whether it is also sent to Telegram is a per-strategy alert switch (Settings, `strategyAlerts`). Defaults: ON for A, B, C and G (the messages carry the `FORWARD-TEST` label until a strategy is `VALIDATED`), OFF for D and E until their first backtest report (B28) is reviewed. The owner can switch any strategy on or off at any time. A strategy whose alerts are off still runs in shadow mode, so its evidence builds up without notifications. A strategy that is added after the settings were stored takes its default switch (`settingsWithDefaults` of `packages/config`).
+Every signal is always recorded and tracked. Whether it is also sent to Telegram is a per-strategy alert switch (Settings, `strategyAlerts`). Defaults: ON for A, B, C, G, K and J (the messages carry the `FORWARD-TEST` label until a strategy is `VALIDATED`), OFF for D and E until their first backtest report (B28) is reviewed, and OFF for H and I (their TRAIN replay is negative, 7.8). The owner can switch any strategy on or off at any time. A strategy whose alerts are off still runs in shadow mode, so its evidence builds up without notifications. A strategy that is added after the settings were stored takes its default switch (`settingsWithDefaults` of `packages/config`).
 
 ### 7.1 Strategy A, details (B15)
 
@@ -425,6 +425,49 @@ Nothing beats a random entry: a vote of nine indicators gives -0.02 R, as the ra
 **To review in the research phases.** The number of votes and the 30-minute slot (a choice made for the number of signals, not a finding), the session, the 25 USD limit (a choice, not a finding; it was 16 in 0.1.0), the MACD vote (which is about zero for a market that only trends), and the time stop of 2 hours (43 percent of the trades in the study ended by it).
 
 **Why G was silent on 20 and 23 November 2026, and what was changed (found on 26 November, by replaying the stored candles through the strategy).** The 16 USD limit of version 0.1.0 was chosen with the ATR(5m) of 2022 to 2024 (1 to 2 USD). In November 2026 gold is at 3,500 to 4,100 and the 5m candle of the session is 4 to 8 USD high, so the least stop of 3 ATR is 12 to 23 USD, and 0.1.0 had no setup at all while ATR(5m) was above 5.3 USD. On Friday 20 November the replay had 10 setups and every one was over the limit (average candle 7.8 USD, a stop of 23 USD); on Monday 23 November there was no confluence at all (with the limit off and 6 votes there was still none). On the stored days of 17 to 19 November G gave 5, 7 and 6 setups, and on 30 September to 16 October 6.8 a day. Two changes were made, on the owner's decision: (1) G says why it gave up a setup: one that had its votes and its candle but whose stop is out of bounds is given up with a reason (`ConfluenceEvaluation.skipped`), shown as a wait reason with the code `STOP_OK` ("Confluence BUY skipped: stop too wide, 23.4 USD (3.0 ATR), at most 25.0 USD") and written once to `rejections` for each setup key. (2) The limit is 25 USD, as version `0.2.0` (the database refuses another config under the same version). On the stored candles that is 8.7 setups a day on the October days (6.8 with 16 USD), 7, 17 and 14 on 17, 18 and 19 November, 3 on 20 November and still none on 23 November (before the quality score, which keeps about half). The TRAIN replay of 0.1.0 (`reports/backtest-20261121-074657.md`) was not run again: the ATR of 2022 to 2024 was low, so the limit hardly ever decided there, but that is not measured. A wider stop is a wider first target (the stop is 1R): at 25 USD the target is far for a scalp, and the time stop is still 2 hours. This is not an improvement of the expectation, which is about zero.
+
+### 7.8 Strategies H, I, J and K (four paper strategies, one idea each)
+
+Code: one folder each in `packages/core/src/strategies` (`levelReaction`, `bandReversion`, `sessionBreakout`, `trendMomentum`: `types`, `rules`, `tracker`, `index`) and `levelReactionParamsOf`, `bandReversionParamsOf`, `sessionBreakoutParamsOf`, `trendMomentumParamsOf` in `packages/config`. The keys are `level_reaction` (H), `band_reversion` (I), `session_breakout` (J) and `trend_momentum` (K), all version `0.1.0`, status `RESEARCH`. SELL is the exact mirror of BUY (the tests run the mirrored candle).
+
+**Why they exist, and what they are not.** On 3 December 2026 the owner saw 2 signals in 2 days where 7 to 8 had been said, and asked for separate strategies that use all the indicators and the support and resistance levels, so that the forward data later shows which one works. They are **paper** strategies, as F and G were: the price data of 2022 to 2024 held no rule with an edge in any earlier study (`reports/yield-study-20261025.md`, section 7.7), and these four are not a new finding. They are four different ideas, so that the forward results can be told apart. They are not promoted by what follows.
+
+| Key | Idea | Rules (all in the strategy config) |
+|---|---|---|
+| H `level_reaction` | A rejection candle at a level | The levels: yesterday's high and low (the trading day starts at 22:00 UTC), the Asian range (up to 07:00 UTC), the high and low of the day so far (each at least 6 candles old), and every 50 USD. A candle of at least 0.6 ATR that comes within 0.15 ATR of the level, pierces it by at most 1.5 ATR, has a wick of at least 40 percent towards the level and closes in the 40 percent of its range away from it; RSI with 5 points of room; ADX(5m) at most 35. One setup for each level, side and trading day |
+| I `band_reversion` | Back inside the Bollinger band | The candle before closed outside the band (20, 2) with RSI at most 35 (BUY) or at least 65 (SELL); the trigger candle (body at least 0.2 ATR) closes back inside, Stochastic RSI K crosses over D with 10 points of room; ADX(5m) at most 30. Slot of 30 minutes |
+| J `session_breakout` | Break of the opening range | The first 30 minutes of London (07:00 UTC) and New York (13:30 UTC) make the range (0.8 to 6 ATR); the first close at least 0.1 ATR beyond it within 180 minutes, with the 5m EMA 20 and 50 in the order of the trade. One for each session, side and day |
+| K `trend_momentum` | Momentum in the trend | Supertrend (10, 3) with the trade, the MACD histogram (12, 26, 9) turning through zero, EMA 20 over 50, ADX(5m) at least 18, a body of at least 0.2 ATR, and the 1h EMA 20 and 50 in the order of the trade. Slot of 60 minutes |
+
+**Shared.** The stop is in ATR(5m): beyond the swing (or the level, or the range) with a buffer of 0.2 to 0.3 ATR, and at least 1.5 ATR and at most 3 (H), 3.5 (I and K) or 4 (J) ATR, with **no fixed dollar limit** (the mistake that kept G silent, 7.7); TP1 is 1R and the exit profile EP1_PARTIAL (TP2 2R). The gate `STOP_OK` takes 1.2 to 4.5 ATR for them. The quality score is the same one, with the minimum of 65 (the grade needs it: it cannot be lowered), and each strategy has its own **untuned** weights (H: structure 0.30, trigger 0.25, session 0.21; K: the weights of G; I: trigger 0.30, structure 0.20, volatility 0.20; J: trend 0.25, trigger 0.20, structure 0.15, volatility 0.15). The quality inputs are the generic ones (alignment, break event, confluence with trendlines and zones, candle, RSI, MACD run), not the facts of H to K: a counter-trend setup scores low in them.
+
+**What the TRAIN replay says** (2022 to 2024, spread 0.20 USD, scenario A; `reports/backtest-20261203-063040.md`, `-063143.md`, `-063231.md` and `-063319.md`, one line each in `reports/experiments.jsonl`; VALIDATION and TEST were not read; the gate says FAIL for all four):
+
+| Strategy | Setups | Signals (a trading day) | Win rate A | Expectancy A / B / C (R) | Profit factor A | Setups stopped by quality |
+|---|---|---|---|---|---|---|
+| H level_reaction | 3,480 | 352 (0.45) | 42.4 percent (37 to 48) | -0.166 / -0.219 / -0.240 | 0.70 | 2,877 (83 percent) |
+| I band_reversion | 2,355 | 228 (0.29) | 43.8 percent (38 to 50) | -0.122 / -0.126 / -0.232 | 0.77 | 2,069 (88 percent) |
+| J session_breakout | 2,427 | 508 (0.65) | 49.2 percent (45 to 54) | -0.004 / -0.066 / -0.078 | 0.99 | 1,520 (63 percent) |
+| K trend_momentum | 1,315 | 680 (0.87) | 46.2 percent (42 to 50) | -0.050 / -0.072 / -0.097 | 0.87 | 568 (43 percent) |
+
+Together that is about 2.3 signals a trading day, and no strategy has a positive expectancy; H is clearly negative (profit factor 0.70), I probably is, J and K are about zero minus the cost. **7 to 8 signals a day is not reached, and it was not measured to be reachable before it was promised.** The raw setups are about 12 a day; it is the quality gate that keeps most of them, and lowering it is not a free choice (the grade floor is 65; the setups that fail it have scores of 45 to 64).
+
+**What the stored live candles say** (a replay of the 5m, 15m and 1h candles in the database, from 19 November to 2 December, 7 trading days: the service was stopped from 26 November to 1 December; no calendar in the replay, so the news part of the score is left out; counts only, no result was followed). To check it, the replay of G was compared with the 6 real decisions of G on 1 and 2 December: 4 have exactly the same score (60.63, 51.46, and the two signals), 2 differ (the replay gives 69.8 and 67.6 where the real scores were 63.9 and 57.1, both just before a macro event, which the replay does not know). So G is about 2 on those days, not 4.
+
+| Strategy | Setups a day | Signals a day | Days |
+|---|---|---|---|
+| G confluence | 3.3 | 3.0 (about 2 with the calendar) | 14 on 19 Nov, 3 on 20 Nov, 2 and 2 on 1 and 2 Dec |
+| K trend_momentum | 2.0 | 1.6 | 4, 4, 1 and 2 |
+| J session_breakout | 1.0 | 0.6 | 1 on four days |
+| I band_reversion | 2.7 | 0.14 | 1 on 1 Dec |
+| H level_reaction | 1.3 | 0 | none: the best score was 63 |
+| A to E | 0.6 | 0 | none |
+
+With H to K, 1 and 2 December would have had about 5 signals instead of 2, and 19 November about 19. The expectation is therefore **3 to 5 a day on an ordinary day, 10 or more on a hot trending day, 1 to 3 on a quiet one**: it follows the market, not a number. H and I fit the quality score badly (their score is 45 to 55): they stay in the code, nearly silent, and their alerts are **off by default** because of the TRAIN result; J and K alert (about 9 more messages a day with 4 messages a signal; the switches are in Settings, the System page).
+
+**Statistics.** Eleven strategies are looked at now (ten run). The more are tried, the more likely one looks good by luck: a strategy is not promoted on a forward sample of a few weeks, and the multiple-comparison cost (section 15) counts all of them. The sample of H to K is the signals in `signals`, with the stats of each strategy as for the others.
+
+**To review in the research phases.** The quality inputs of H to K (feed the sweep slot of the structure group with the penetration and the wick of H and with the distance outside the band of I: it would let their setups be scored for what they are, and it is a change of the scoring), the weights, the levels of H (the Asian range and the round numbers), the 180-minute window of J, the slots, and whether H and I should be retired after a forward sample (their TRAIN result is negative).
 
 ## 8. Quality score
 

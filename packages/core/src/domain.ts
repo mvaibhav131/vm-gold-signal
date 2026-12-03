@@ -52,6 +52,10 @@ export const STRATEGY_KEYS = [
   'pattern_breakout',
   'hourly_trend',
   'confluence',
+  'level_reaction',
+  'trend_momentum',
+  'band_reversion',
+  'session_breakout',
 ] as const;
 export type StrategyKey = (typeof STRATEGY_KEYS)[number];
 

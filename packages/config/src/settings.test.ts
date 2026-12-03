@@ -28,7 +28,7 @@ describe('defaultSettings', () => {
     ]);
   });
 
-  it('switches strategy alerts on for A, B, C and G, and off for D, E and the retired F', () => {
+  it('switches strategy alerts on for A, B, C, G, K and J, and off for D, E, H, I and the retired F', () => {
     expect(defaultSettings().strategyAlerts).toEqual({
       trend_pullback: 'on',
       sweep_reversal: 'on',
@@ -37,6 +37,10 @@ describe('defaultSettings', () => {
       pattern_breakout: 'off',
       hourly_trend: 'off',
       confluence: 'on',
+      level_reaction: 'off',
+      trend_momentum: 'on',
+      band_reversion: 'off',
+      session_breakout: 'on',
     });
     expect(Object.keys(defaultSettings().strategyAlerts)).toEqual([...STRATEGY_KEYS]);
   });
@@ -65,8 +69,14 @@ describe('settingsWithDefaults', () => {
   });
 
   it('gives a strategy that is not in the stored switches its default, and keeps the stored ones', () => {
-    // the row of a database that was seeded before the newest strategy existed, one of the others switched off by the owner
-    const { confluence: _new, ...before } = defaultSettings().strategyAlerts;
+    // the row of a database that was seeded before the newest strategies existed, one of the others switched off by the owner
+    const {
+      level_reaction: _h,
+      trend_momentum: _k,
+      band_reversion: _i,
+      session_breakout: _j,
+      ...before
+    } = defaultSettings().strategyAlerts;
     const stored = settingsWithDefaults([
       { key: 'strategyAlerts', value: { ...before, trend_pullback: 'off' } },
     ]);

@@ -2,11 +2,15 @@ import type { Regime, StrategyKey } from '../domain';
 import { STRATEGY_NAMES } from '../explain/names';
 import type { SetupSource } from '../explain/setupFacts';
 import type { ConfluenceSkip } from '../strategies/confluence/types';
+import { BandReversionStrategy } from '../strategies/bandReversion/tracker';
 import { ConfluenceStrategy } from '../strategies/confluence/tracker';
 import { HourlyTrendStrategy } from '../strategies/hourlyTrend/tracker';
+import { LevelReactionStrategy } from '../strategies/levelReaction/tracker';
 import { PatternBreakoutStrategy } from '../strategies/patternBreakout/tracker';
+import { SessionBreakoutStrategy } from '../strategies/sessionBreakout/tracker';
 import { SqueezeRetestStrategy } from '../strategies/squeezeRetest/tracker';
 import { SweepReversalStrategy } from '../strategies/sweepReversal/tracker';
+import { TrendMomentumStrategy } from '../strategies/trendMomentum/tracker';
 import { TrendPullbackStrategy } from '../strategies/trendPullback/tracker';
 import { TrendlineRetestStrategy } from '../strategies/trendlineRetest/tracker';
 import type { StrategySetup } from '../strategies/types';
@@ -205,6 +209,86 @@ export function runnerOf(spec: StrategySpec): StrategyRunner {
                   votes: skip.votes,
                   atr5m: skip.atr5m,
                 },
+              };
+        },
+      };
+    }
+    case 'level_reaction': {
+      const strategy = new LevelReactionStrategy(spec.params);
+      return {
+        key: spec.strategyKey,
+        push: (tf, candle) => {
+          strategy.update(tf, candle);
+        },
+        find: () => {
+          const setup = strategy.evaluate()?.setup ?? null;
+          return setup === null
+            ? null
+            : {
+                setup,
+                source: { strategyKey: 'level_reaction', facts: setup.facts },
+                sweptLevelId: null,
+                structureTarget: null,
+              };
+        },
+      };
+    }
+    case 'trend_momentum': {
+      const strategy = new TrendMomentumStrategy(spec.params);
+      return {
+        key: spec.strategyKey,
+        push: (tf, candle) => {
+          strategy.update(tf, candle);
+        },
+        find: () => {
+          const setup = strategy.evaluate()?.setup ?? null;
+          return setup === null
+            ? null
+            : {
+                setup,
+                source: { strategyKey: 'trend_momentum', facts: setup.facts },
+                sweptLevelId: null,
+                structureTarget: null,
+              };
+        },
+      };
+    }
+    case 'band_reversion': {
+      const strategy = new BandReversionStrategy(spec.params);
+      return {
+        key: spec.strategyKey,
+        push: (tf, candle) => {
+          strategy.update(tf, candle);
+        },
+        find: () => {
+          const setup = strategy.evaluate()?.setup ?? null;
+          return setup === null
+            ? null
+            : {
+                setup,
+                source: { strategyKey: 'band_reversion', facts: setup.facts },
+                sweptLevelId: null,
+                structureTarget: null,
+              };
+        },
+      };
+    }
+    case 'session_breakout': {
+      const strategy = new SessionBreakoutStrategy(spec.params);
+      return {
+        key: spec.strategyKey,
+        push: (tf, candle) => {
+          strategy.update(tf, candle);
+        },
+        find: () => {
+          const setup = strategy.evaluate()?.setup ?? null;
+          return setup === null
+            ? null
+            : {
+                setup,
+                source: { strategyKey: 'session_breakout', facts: setup.facts },
+                sweptLevelId: null,
+                structureTarget: null,
               };
         },
       };

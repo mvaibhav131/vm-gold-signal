@@ -211,7 +211,7 @@ describe('latency', () => {
 });
 
 describe('strategies', () => {
-  it('has a version and a status for every strategy: A, B and C are forward-tested, D, E, F and G are research', () => {
+  it('has a version and a status for every strategy: A, B and C are forward-tested, D, E, F and the paper strategies G to K are research', () => {
     expect(STRATEGY_KEYS.map((key) => [key, strategyVersion(key), strategyStatusOf(key)])).toEqual([
       ['trend_pullback', '0.1.0', 'FORWARD_TESTING'],
       ['sweep_reversal', '0.1.0', 'FORWARD_TESTING'],
@@ -220,6 +220,10 @@ describe('strategies', () => {
       ['pattern_breakout', '0.0.1', 'RESEARCH'],
       ['hourly_trend', '0.1.0', 'RESEARCH'],
       ['confluence', '0.2.0', 'RESEARCH'],
+      ['level_reaction', '0.1.0', 'RESEARCH'],
+      ['trend_momentum', '0.1.0', 'RESEARCH'],
+      ['band_reversion', '0.1.0', 'RESEARCH'],
+      ['session_breakout', '0.1.0', 'RESEARCH'],
     ]);
   });
 

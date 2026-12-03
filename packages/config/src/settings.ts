@@ -12,12 +12,14 @@ import {
   type Settings,
 } from '@vmgs/contracts';
 
-/** Strategies A, B, C and G alert by default; D and E run in shadow mode until their backtest report, and the retired F does not alert. */
+/** Strategies A, B, C, G, K and J alert by default; D, E, H and I stay silent (H and I lost on the TRAIN replay), and the retired F does not alert. */
 const ALERTS_ON: readonly StrategyKey[] = [
   'trend_pullback',
   'sweep_reversal',
   'squeeze_retest',
   'confluence',
+  'trend_momentum',
+  'session_breakout',
 ];
 
 function switches<K extends string>(

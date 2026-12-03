@@ -283,6 +283,41 @@ const SETUP_CONFIG: Readonly<Record<StrategyKey, Record<string, number | string>
     maxStopUsd: 25,
     slotMin: 30,
   },
+  level_reaction: {
+    touchAtr: 0.15,
+    maxPenetrationAtr: 1.5,
+    minWickRatio: 0.4,
+    closeZone: 0.4,
+    maxAdx: 35,
+    minStopAtr: 1.5,
+    maxStopAtr: 3,
+    roundStep: 50,
+  },
+  trend_momentum: {
+    supertrendPeriod: 10,
+    supertrendMultiplier: 3,
+    minAdx: 18,
+    requireHourTrend: 'yes',
+    minStopAtr: 1.5,
+    maxStopAtr: 3.5,
+    slotMin: 60,
+  },
+  band_reversion: {
+    bandMultiplier: 2,
+    rsiExtreme: 35,
+    maxAdx: 30,
+    minStopAtr: 1.5,
+    maxStopAtr: 3.5,
+    slotMin: 30,
+  },
+  session_breakout: {
+    londonFromMin: 420,
+    newYorkFromMin: 810,
+    rangeMin: 30,
+    windowMin: 180,
+    minStopAtr: 1.5,
+    maxStopAtr: 4,
+  },
 };
 
 const VERSIONS: Readonly<Record<StrategyKey, string>> = {
@@ -293,9 +328,13 @@ const VERSIONS: Readonly<Record<StrategyKey, string>> = {
   pattern_breakout: '0.0.1',
   hourly_trend: '0.1.0',
   confluence: '0.2.0',
+  level_reaction: '0.1.0',
+  trend_momentum: '0.1.0',
+  band_reversion: '0.1.0',
+  session_breakout: '0.1.0',
 };
 
-/** A, B and C are forward-tested; D, E, F and G have no backtest report yet. */
+/** A, B and C are forward-tested; D, E, F and the paper strategies G to K have no backtest report yet. */
 const STATUSES: Readonly<Record<StrategyKey, StrategyStatus>> = {
   trend_pullback: 'FORWARD_TESTING',
   sweep_reversal: 'FORWARD_TESTING',
@@ -304,6 +343,10 @@ const STATUSES: Readonly<Record<StrategyKey, StrategyStatus>> = {
   pattern_breakout: 'RESEARCH',
   hourly_trend: 'RESEARCH',
   confluence: 'RESEARCH',
+  level_reaction: 'RESEARCH',
+  trend_momentum: 'RESEARCH',
+  band_reversion: 'RESEARCH',
+  session_breakout: 'RESEARCH',
 };
 
 export const strategyVersion = (key: StrategyKey): string => VERSIONS[key];

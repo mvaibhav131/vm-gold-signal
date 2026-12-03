@@ -1,11 +1,16 @@
 import type {
+  BandReversionFacts,
   ConfluenceFacts,
   ConfluenceVote,
   HourlyTrendFacts,
+  LevelReactionFacts,
+  LevelKind,
   PatternBreakoutFacts,
   PullbackFacts,
+  SessionBreakoutFacts,
   SqueezeFacts,
   SweepFacts,
+  TrendMomentumFacts,
   TrendlineRetestFacts,
 } from '../strategies';
 import { CONFLUENCE_VOTES } from '../strategies';
@@ -21,7 +26,21 @@ export type SetupSource =
   | { readonly strategyKey: 'trendline_retest'; readonly facts: TrendlineRetestFacts }
   | { readonly strategyKey: 'pattern_breakout'; readonly facts: PatternBreakoutFacts }
   | { readonly strategyKey: 'hourly_trend'; readonly facts: HourlyTrendFacts }
-  | { readonly strategyKey: 'confluence'; readonly facts: ConfluenceFacts };
+  | { readonly strategyKey: 'confluence'; readonly facts: ConfluenceFacts }
+  | { readonly strategyKey: 'level_reaction'; readonly facts: LevelReactionFacts }
+  | { readonly strategyKey: 'trend_momentum'; readonly facts: TrendMomentumFacts }
+  | { readonly strategyKey: 'band_reversion'; readonly facts: BandReversionFacts }
+  | { readonly strategyKey: 'session_breakout'; readonly facts: SessionBreakoutFacts };
+
+const LEVEL_TEXT: Readonly<Record<LevelKind, string>> = {
+  PDH: 'high of the day before',
+  PDL: 'low of the day before',
+  AH: 'high of the Asian range',
+  AL: 'low of the Asian range',
+  DH: 'high of the day so far',
+  DL: 'low of the day so far',
+  ROUND: 'round number',
+};
 
 const VOTE_TEXT: Readonly<Record<ConfluenceVote, string>> = {
   TREND_1H: '1h trend',
@@ -193,6 +212,103 @@ function confluenceLines(f: ConfluenceFacts): SetupFactLines {
 }
 
 /** The strategy's own facts as explanation lines. Real prices, never mirrored. */
+function levelReactionLines(f: LevelReactionFacts): SetupFactLines {
+  const through =
+    f.penetrationAtr >= 0
+      ? `wick ${fixedText(f.penetrationAtr, 2)} x ATR through it`
+      : `wick stopped ${fixedText(-f.penetrationAtr, 2)} x ATR short of it`;
+  return {
+    structure: [
+      { label: 'Level', value: `${LEVEL_TEXT[f.kind]} ${priceText(f.level)}` },
+      {
+        label: 'Reaction',
+        value: `${through}, wick ${percentText(f.wickRatio)} of the candle, closed ${atrText(f.closeAwayAtr)} from the level`,
+      },
+    ],
+    trigger: [
+      { label: 'Momentum', value: `RSI ${fixedText(f.rsi, 0)}, ADX ${fixedText(f.adx, 0)}` },
+      {
+        label: 'Stop',
+        value: `beyond the wick, ${fixedText(f.stopAtr, 1)} x ATR (${priceText(f.stopUsd)} USD) from the close`,
+      },
+    ],
+  };
+}
+
+/** The strategy's own facts as explanation lines. Real prices, never mirrored. */
+function trendMomentumLines(f: TrendMomentumFacts): SetupFactLines {
+  const trend = f.trend1h === null ? 'not read' : f.trend1h === 'UP' ? 'up' : 'down';
+  return {
+    structure: [
+      { label: 'Trend 1h', value: trend },
+      {
+        label: 'Trend 5m',
+        value: `EMA 20 ${priceText(f.emaFast5m)}, EMA 50 ${priceText(f.emaMid5m)}, Supertrend line ${priceText(f.supertrend)}`,
+      },
+    ],
+    trigger: [
+      {
+        label: 'MACD histogram',
+        value: `turned over zero: ${fixedText(f.macdHistogramBefore, 2)} \u2192 ${fixedText(f.macdHistogram, 2)}`,
+      },
+      {
+        label: 'Trend strength',
+        value: `ADX ${fixedText(f.adx, 0)} (+DI ${fixedText(f.plusDI, 0)} / -DI ${fixedText(f.minusDI, 0)}), candle body ${atrText(f.bodyAtr)}`,
+      },
+      {
+        label: 'Stop',
+        value: `Supertrend line and a buffer, ${fixedText(f.stopAtr, 1)} x ATR (${priceText(f.stopUsd)} USD) from the close`,
+      },
+    ],
+  };
+}
+
+/** The strategy's own facts as explanation lines. Real prices, never mirrored. */
+function bandReversionLines(f: BandReversionFacts): SetupFactLines {
+  return {
+    structure: [
+      {
+        label: 'Bollinger band',
+        value: `the candle before closed ${atrText(f.outsideAtr)} outside ${priceText(f.band)}; the middle is ${priceText(f.middle)}`,
+      },
+    ],
+    trigger: [
+      {
+        label: 'Stretch',
+        value: `RSI ${fixedText(f.rsiExtreme, 0)}, Stochastic RSI K ${fixedText(f.stochK, 0)} over D ${fixedText(f.stochD, 0)}, ADX ${fixedText(f.adx, 0)}`,
+      },
+      {
+        label: 'Stop',
+        value: `beyond the last candles, ${fixedText(f.stopAtr, 1)} x ATR (${priceText(f.stopUsd)} USD) from the close`,
+      },
+    ],
+  };
+}
+
+/** The strategy's own facts as explanation lines. Real prices, never mirrored. */
+function sessionBreakoutLines(f: SessionBreakoutFacts): SetupFactLines {
+  return {
+    structure: [
+      {
+        label: `Opening range (${f.session === 'LONDON' ? 'London' : 'New York'})`,
+        value: `${priceText(f.rangeLow)} to ${priceText(f.rangeHigh)}, ${fixedText(f.rangeAtr, 1)} x ATR wide`,
+      },
+      {
+        label: 'Trend 5m',
+        value: `EMA 20 ${priceText(f.emaFast5m)}, EMA 50 ${priceText(f.emaMid5m)}`,
+      },
+    ],
+    trigger: [
+      { label: 'Break', value: `the first close ${atrText(f.breakAtr)} beyond the range` },
+      {
+        label: 'Stop',
+        value: `the other side of the range, ${fixedText(f.stopAtr, 1)} x ATR (${priceText(f.stopUsd)} USD) from the close`,
+      },
+    ],
+  };
+}
+
+/** The strategy's own facts as explanation lines. Real prices, never mirrored. */
 export function setupFacts(source: SetupSource): SetupFactLines {
   switch (source.strategyKey) {
     case 'trend_pullback':
@@ -209,5 +325,13 @@ export function setupFacts(source: SetupSource): SetupFactLines {
       return hourlyTrendLines(source.facts);
     case 'confluence':
       return confluenceLines(source.facts);
+    case 'level_reaction':
+      return levelReactionLines(source.facts);
+    case 'trend_momentum':
+      return trendMomentumLines(source.facts);
+    case 'band_reversion':
+      return bandReversionLines(source.facts);
+    case 'session_breakout':
+      return sessionBreakoutLines(source.facts);
   }
 }

@@ -267,6 +267,10 @@ const SETTINGS: AlertSettings = {
     pattern_breakout: 'off',
     hourly_trend: 'off',
     confluence: 'off',
+    level_reaction: 'off',
+    trend_momentum: 'off',
+    band_reversion: 'off',
+    session_breakout: 'off',
   },
   newsAlerts: NEWS_ALERTS,
 };

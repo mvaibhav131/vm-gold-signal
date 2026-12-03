@@ -44,6 +44,10 @@ describe('backtestCommand', () => {
       'pattern_breakout',
       'hourly_trend',
       'confluence',
+      'level_reaction',
+      'trend_momentum',
+      'band_reversion',
+      'session_breakout',
     ]);
   });
 

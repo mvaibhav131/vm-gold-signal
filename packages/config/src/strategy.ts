@@ -263,6 +263,142 @@ const confluenceSchema = z.strictObject({
     .refine((p) => p.sessionFromMin < p.sessionToMin, 'the session must end after it starts'),
 });
 
+// The four paper strategies of 3 December 2026 (H to K of 02_Signal_Engine section 7.8): each reads one family of indicators, with its
+// stop in ATR(5m) and no limit in dollars, so that they speak in any volatility and their results can be told apart.
+
+// Strategy H: the reaction of a 5m candle at the support and resistance of the day (the day before, the Asian range, the day so far, the round numbers).
+const levelReactionSchema = z.strictObject({
+  strategyKey: z.literal('level_reaction'),
+  ...commonShape,
+  params: z
+    .strictObject({
+      atrPeriod: candleCount,
+      rsiPeriod: candleCount,
+      adxPeriod: candleCount,
+      touchAtr: atrMultiple,
+      maxPenetrationAtr: atrMultiple,
+      minWickRatio: fraction,
+      closeZone: fraction,
+      minRangeAtr: atrMultiple,
+      rsiRoom: z.number().min(0).max(50),
+      maxAdx: z.number().positive().max(100),
+      stopBufferAtr,
+      minStopAtr: atrMultiple,
+      maxStopAtr: atrMultiple,
+      roundStep: positive,
+      minLevelAgeCandles: z.int().nonnegative().max(1000),
+      // The trading day starts at this minute of the UTC day; the Asian range ends at this minute.
+      dayStartMin: z.int().nonnegative().max(1439),
+      asianToMin: z.int().positive().max(1440),
+    })
+    .refine((p) => p.minStopAtr < p.maxStopAtr, 'minStopAtr must be below maxStopAtr'),
+});
+
+// Strategy K: Supertrend, MACD histogram over zero, the 5m averages, ADX and the 1h trend point one way.
+const trendMomentumSchema = z.strictObject({
+  strategyKey: z.literal('trend_momentum'),
+  ...commonShape,
+  params: z
+    .strictObject({
+      emaFast: candleCount,
+      emaMid: candleCount,
+      atrPeriod: candleCount,
+      adxPeriod: candleCount,
+      supertrendPeriod: candleCount,
+      supertrendMultiplier: atrMultiple,
+      macdFast: candleCount,
+      macdSlow: candleCount,
+      macdSignal: candleCount,
+      minAdx: z.number().min(0).max(100),
+      minBodyAtr: atrMultiple,
+      requireHourTrend: z.boolean(),
+      stopBufferAtr,
+      minStopAtr: atrMultiple,
+      maxStopAtr: atrMultiple,
+      // At most one setup for each side in a slot of this many minutes.
+      slotMin: z.int().min(5).max(1440),
+    })
+    .refine((p) => p.emaFast < p.emaMid, 'the fast average must be shorter than the middle one')
+    .refine(
+      (p) => p.macdFast < p.macdSlow,
+      'the fast MACD period must be shorter than the slow one',
+    )
+    .refine((p) => p.minStopAtr < p.maxStopAtr, 'minStopAtr must be below maxStopAtr')
+    .refine(
+      (p) => p.slotMin % 5 === 0 && 1440 % p.slotMin === 0,
+      'slotMin must be a multiple of 5 that divides a day',
+    ),
+});
+
+// Strategy I: a close outside the Bollinger band with a stretched RSI, then a close back inside while the Stochastic RSI turns.
+const bandReversionSchema = z.strictObject({
+  strategyKey: z.literal('band_reversion'),
+  ...commonShape,
+  params: z
+    .strictObject({
+      bollingerPeriod: candleCount,
+      rsiPeriod: candleCount,
+      stochPeriod: candleCount,
+      stochKPeriod: candleCount,
+      stochDPeriod: candleCount,
+      atrPeriod: candleCount,
+      adxPeriod: candleCount,
+      bandMultiplier: atrMultiple,
+      rsiExtreme: z.number().min(0).lt(50),
+      stochRoom: z.number().min(0).max(50),
+      maxAdx: z.number().positive().max(100),
+      minBodyAtr: atrMultiple,
+      swingCandles: candleCount,
+      stopBufferAtr,
+      minStopAtr: atrMultiple,
+      maxStopAtr: atrMultiple,
+      slotMin: z.int().min(5).max(1440),
+    })
+    .refine((p) => p.minStopAtr < p.maxStopAtr, 'minStopAtr must be below maxStopAtr')
+    .refine(
+      (p) => p.slotMin % 5 === 0 && 1440 % p.slotMin === 0,
+      'slotMin must be a multiple of 5 that divides a day',
+    ),
+});
+
+// Strategy J: the first close beyond the opening range of London or New York (clock times in UTC).
+const sessionBreakoutSchema = z.strictObject({
+  strategyKey: z.literal('session_breakout'),
+  ...commonShape,
+  params: z
+    .strictObject({
+      atrPeriod: candleCount,
+      emaFast: candleCount,
+      emaMid: candleCount,
+      londonFromMin: minutes,
+      newYorkFromMin: minutes,
+      rangeMin: z.int().min(5).max(240),
+      windowMin: z.int().min(5).max(720),
+      minRangeAtr: atrMultiple,
+      maxRangeAtr: atrMultiple,
+      minBreakAtr: z.number().min(0).max(20),
+      requireTrend: z.boolean(),
+      stopBufferAtr,
+      minStopAtr: atrMultiple,
+      maxStopAtr: atrMultiple,
+    })
+    .refine((p) => p.emaFast < p.emaMid, 'the fast average must be shorter than the middle one')
+    .refine((p) => p.minRangeAtr < p.maxRangeAtr, 'minRangeAtr must be below maxRangeAtr')
+    .refine((p) => p.minStopAtr < p.maxStopAtr, 'minStopAtr must be below maxStopAtr')
+    .refine(
+      (p) => p.rangeMin % 5 === 0 && p.windowMin % 5 === 0,
+      'the range and the window are multiples of 5 minutes',
+    )
+    .refine(
+      (p) => p.londonFromMin + p.rangeMin + p.windowMin <= p.newYorkFromMin,
+      'the window of London must end before the range of New York starts',
+    )
+    .refine(
+      (p) => p.newYorkFromMin + p.rangeMin + p.windowMin <= 1440,
+      'the window of New York must end inside the UTC day',
+    ),
+});
+
 /** The immutable config of one strategy version, stored as strategy_versions.config. */
 export const strategyConfigSchema = z.discriminatedUnion('strategyKey', [
   trendPullbackSchema,
@@ -272,6 +408,10 @@ export const strategyConfigSchema = z.discriminatedUnion('strategyKey', [
   patternBreakoutSchema,
   hourlyTrendSchema,
   confluenceSchema,
+  levelReactionSchema,
+  trendMomentumSchema,
+  bandReversionSchema,
+  sessionBreakoutSchema,
 ]);
 export type StrategyConfig = z.infer<typeof strategyConfigSchema>;
 
@@ -317,6 +457,30 @@ function defaultCommon(exitProfile: RiskConfig['exitProfile']) {
       timeStopMin: 120,
     },
     stats: { minN: EVIDENCE_MIN_SAMPLE, lowSampleBelow: EVIDENCE_NORMAL_SAMPLE },
+  };
+}
+
+/**
+ * What the four paper strategies of December 2026 share: every regime (their rules are the filter, not the regime of the engine), a stop of
+ * 1.2 to 4.5 ATR(5m) that the strategies keep themselves, and quality weights that leave out the execution and reward bands (made for stops of
+ * 0.8 to 2 ATR, they would fail these stops for a reason that is not a weakness).
+ */
+function paperCommon(weights: QualityConfig['weights'], timeStopMin = 120) {
+  const common = defaultCommon('EP1_PARTIAL');
+  return {
+    ...common,
+    acceptedRegimes: [
+      'TREND_UP',
+      'TREND_DOWN',
+      'RANGE',
+      'SQUEEZE',
+      'BREAKOUT',
+      'HIGH_VOL',
+      'UNCERTAIN',
+    ],
+    gates: { ...common.gates, stopAtr: [1.2, 4.5], tp1MaxAtr: 4.5 },
+    quality: { ...common.quality, weights },
+    risk: { ...common.risk, timeStopMin },
   };
 }
 
@@ -486,6 +650,131 @@ export function defaultStrategyConfig(key: StrategyKey): StrategyConfig {
         },
       });
     }
+    case 'level_reaction':
+      return strategyConfigSchema.parse({
+        strategyKey: key,
+        ...paperCommon({
+          trend: 0.1,
+          structure: 0.3,
+          trigger: 0.25,
+          volatility: 0.1,
+          execution: 0.02,
+          sessionMacro: 0.21,
+          reward: 0.02,
+        }),
+        params: {
+          atrPeriod: 14,
+          rsiPeriod: 14,
+          adxPeriod: 14,
+          touchAtr: 0.15,
+          maxPenetrationAtr: 1.5,
+          minWickRatio: 0.4,
+          closeZone: 0.4,
+          minRangeAtr: 0.6,
+          rsiRoom: 5,
+          maxAdx: 35,
+          stopBufferAtr: 0.3,
+          minStopAtr: 1.5,
+          maxStopAtr: 3,
+          roundStep: 50,
+          minLevelAgeCandles: 6,
+          dayStartMin: 1320,
+          asianToMin: 420,
+        },
+      });
+    case 'trend_momentum':
+      return strategyConfigSchema.parse({
+        strategyKey: key,
+        ...paperCommon({
+          trend: 0.3,
+          structure: 0.1,
+          trigger: 0.2,
+          volatility: 0.15,
+          execution: 0.02,
+          sessionMacro: 0.21,
+          reward: 0.02,
+        }),
+        params: {
+          emaFast: 20,
+          emaMid: 50,
+          atrPeriod: 14,
+          adxPeriod: 14,
+          supertrendPeriod: 10,
+          supertrendMultiplier: 3,
+          macdFast: 12,
+          macdSlow: 26,
+          macdSignal: 9,
+          minAdx: 18,
+          minBodyAtr: 0.2,
+          requireHourTrend: true,
+          stopBufferAtr: 0.2,
+          minStopAtr: 1.5,
+          maxStopAtr: 3.5,
+          slotMin: 60,
+        },
+      });
+    case 'band_reversion':
+      return strategyConfigSchema.parse({
+        strategyKey: key,
+        // A bet against the move of the candle before: the trend of the 1h chart weighs little in its quality.
+        ...paperCommon({
+          trend: 0.05,
+          structure: 0.2,
+          trigger: 0.3,
+          volatility: 0.2,
+          execution: 0.02,
+          sessionMacro: 0.21,
+          reward: 0.02,
+        }),
+        params: {
+          bollingerPeriod: 20,
+          rsiPeriod: 14,
+          stochPeriod: 14,
+          stochKPeriod: 3,
+          stochDPeriod: 3,
+          atrPeriod: 14,
+          adxPeriod: 14,
+          bandMultiplier: 2,
+          rsiExtreme: 35,
+          stochRoom: 10,
+          maxAdx: 30,
+          minBodyAtr: 0.2,
+          swingCandles: 3,
+          stopBufferAtr: 0.3,
+          minStopAtr: 1.5,
+          maxStopAtr: 3.5,
+          slotMin: 30,
+        },
+      });
+    case 'session_breakout':
+      return strategyConfigSchema.parse({
+        strategyKey: key,
+        ...paperCommon({
+          trend: 0.25,
+          structure: 0.15,
+          trigger: 0.2,
+          volatility: 0.15,
+          execution: 0.02,
+          sessionMacro: 0.21,
+          reward: 0.02,
+        }),
+        params: {
+          atrPeriod: 14,
+          emaFast: 20,
+          emaMid: 50,
+          londonFromMin: 420,
+          newYorkFromMin: 810,
+          rangeMin: 30,
+          windowMin: 180,
+          minRangeAtr: 0.8,
+          maxRangeAtr: 6,
+          minBreakAtr: 0.1,
+          requireTrend: true,
+          stopBufferAtr: 0.2,
+          minStopAtr: 1.5,
+          maxStopAtr: 4,
+        },
+      });
   }
 }
 

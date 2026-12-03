@@ -1,13 +1,17 @@
 import type { StrategySpec, StrategyStatus } from '@vmgs/core';
 
 import { advisoryModesOf, gateParamsOf, requiredTimeframes } from './gateParams';
+import { bandReversionParamsOf } from './bandReversionParams';
 import { confluenceParamsOf } from './confluenceParams';
 import { hourlyTrendParamsOf } from './hourlyTrendParams';
+import { levelReactionParamsOf } from './levelReactionParams';
 import { patternBreakoutParamsOf } from './patternBreakoutParams';
 import { qualityWeightsOf, riskParamsOf } from './riskParams';
+import { sessionBreakoutParamsOf } from './sessionBreakoutParams';
 import { squeezeRetestParamsOf } from './squeezeRetestParams';
 import type { StrategyConfig } from './strategy';
 import { sweepReversalParamsOf } from './sweepReversalParams';
+import { trendMomentumParamsOf } from './trendMomentumParams';
 import { trendPullbackParamsOf } from './trendPullbackParams';
 import { trendlineRetestParamsOf } from './trendlineRetestParams';
 
@@ -51,5 +55,17 @@ export function strategySpecOf(config: StrategyConfig, status: StrategyStatus): 
       return { ...common, strategyKey: config.strategyKey, params: hourlyTrendParamsOf(config) };
     case 'confluence':
       return { ...common, strategyKey: config.strategyKey, params: confluenceParamsOf(config) };
+    case 'level_reaction':
+      return { ...common, strategyKey: config.strategyKey, params: levelReactionParamsOf(config) };
+    case 'trend_momentum':
+      return { ...common, strategyKey: config.strategyKey, params: trendMomentumParamsOf(config) };
+    case 'band_reversion':
+      return { ...common, strategyKey: config.strategyKey, params: bandReversionParamsOf(config) };
+    case 'session_breakout':
+      return {
+        ...common,
+        strategyKey: config.strategyKey,
+        params: sessionBreakoutParamsOf(config),
+      };
   }
 }

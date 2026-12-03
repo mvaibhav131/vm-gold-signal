@@ -15,10 +15,14 @@ import type { MacroEventInput, NewsWindowSpec } from '../context/macro';
 import type { QualityWeights } from '../scoring/score';
 import type { BucketDims } from '../stats/evidence';
 import type { PatternBreakoutParams } from '../strategies/patternBreakout/types';
+import type { BandReversionParams } from '../strategies/bandReversion/types';
 import type { ConfluenceParams } from '../strategies/confluence/types';
 import type { HourlyTrendParams } from '../strategies/hourlyTrend/types';
+import type { LevelReactionParams } from '../strategies/levelReaction/types';
+import type { SessionBreakoutParams } from '../strategies/sessionBreakout/types';
 import type { SqueezeRetestParams } from '../strategies/squeezeRetest/types';
 import type { SweepReversalParams } from '../strategies/sweepReversal/types';
+import type { TrendMomentumParams } from '../strategies/trendMomentum/types';
 import type { TrendPullbackParams } from '../strategies/trendPullback/types';
 import type { TrendlineRetestParams } from '../strategies/trendlineRetest/types';
 import type { StrategySetup } from '../strategies/types';
@@ -58,6 +62,10 @@ export type StrategySpec = SpecBase &
     | { readonly strategyKey: 'pattern_breakout'; readonly params: PatternBreakoutParams }
     | { readonly strategyKey: 'hourly_trend'; readonly params: HourlyTrendParams }
     | { readonly strategyKey: 'confluence'; readonly params: ConfluenceParams }
+    | { readonly strategyKey: 'level_reaction'; readonly params: LevelReactionParams }
+    | { readonly strategyKey: 'trend_momentum'; readonly params: TrendMomentumParams }
+    | { readonly strategyKey: 'band_reversion'; readonly params: BandReversionParams }
+    | { readonly strategyKey: 'session_breakout'; readonly params: SessionBreakoutParams }
   );
 
 /** A setup that a strategy found on the newest 5m candle, with the context the statistics key needs. */

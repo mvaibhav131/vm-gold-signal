@@ -11,6 +11,10 @@ export const STRATEGY_NAMES: Readonly<Record<StrategyKey, string>> = {
   pattern_breakout: 'Chart Pattern Breakout',
   hourly_trend: 'Hourly Trend',
   confluence: 'Confluence',
+  level_reaction: 'Level Reaction',
+  trend_momentum: 'Trend Momentum',
+  band_reversion: 'Band Reversion',
+  session_breakout: 'Session Breakout',
 };
 
 /** The seven evidence groups of the quality score, in the words of 02_Signal_Engine section 8. */

@@ -68,6 +68,18 @@ vi.mock('../strategies/hourlyTrend/tracker', () => ({
 vi.mock('../strategies/confluence/tracker', () => ({
   ConfluenceStrategy: spy.fake('confluence', ['update', 'evaluate']),
 }));
+vi.mock('../strategies/levelReaction/tracker', () => ({
+  LevelReactionStrategy: spy.fake('level_reaction', ['update', 'evaluate']),
+}));
+vi.mock('../strategies/trendMomentum/tracker', () => ({
+  TrendMomentumStrategy: spy.fake('trend_momentum', ['update', 'evaluate']),
+}));
+vi.mock('../strategies/bandReversion/tracker', () => ({
+  BandReversionStrategy: spy.fake('band_reversion', ['update', 'evaluate']),
+}));
+vi.mock('../strategies/sessionBreakout/tracker', () => ({
+  SessionBreakoutStrategy: spy.fake('session_breakout', ['update', 'evaluate']),
+}));
 
 const KEYS: readonly StrategyKey[] = [
   'trend_pullback',
@@ -77,6 +89,21 @@ const KEYS: readonly StrategyKey[] = [
   'pattern_breakout',
   'hourly_trend',
   'confluence',
+  'level_reaction',
+  'trend_momentum',
+  'band_reversion',
+  'session_breakout',
+];
+
+/** The strategies that take the candle of every timeframe through `update(tf, candle)` and ignore the ones they do not read. */
+const UPDATE_WITH_TF: readonly StrategyKey[] = [
+  'trend_pullback',
+  'hourly_trend',
+  'confluence',
+  'level_reaction',
+  'trend_momentum',
+  'band_reversion',
+  'session_breakout',
 ];
 
 /** The runner reads the key and the parameters of a spec and nothing else. */
@@ -103,6 +130,10 @@ const ROUTES: Readonly<Record<StrategyKey, Readonly<Record<EngineTimeframe, stri
   pattern_breakout: { '5m': 'updateFive', '15m': 'updateQuarter', '1h': null },
   hourly_trend: { '5m': 'update', '15m': null, '1h': 'update' },
   confluence: { '5m': 'update', '15m': 'update', '1h': 'update' },
+  level_reaction: { '5m': 'update', '15m': 'update', '1h': 'update' },
+  trend_momentum: { '5m': 'update', '15m': 'update', '1h': 'update' },
+  band_reversion: { '5m': 'update', '15m': 'update', '1h': 'update' },
+  session_breakout: { '5m': 'update', '15m': 'update', '1h': 'update' },
 };
 
 const callsOf = (strategy: string, method?: string): Call[] =>
@@ -140,12 +171,11 @@ describe('runnerOf: every strategy reads the timeframes it needs and ignores the
       expect(made).toEqual([]);
       return;
     }
-    const args: unknown[] =
-      key === 'trend_pullback' || key === 'hourly_trend' || key === 'confluence'
-        ? [tf, CANDLE]
-        : key === 'sweep_reversal' && tf === '5m'
-          ? [CANDLE, LEVELS]
-          : [CANDLE];
+    const args: unknown[] = UPDATE_WITH_TF.includes(key)
+      ? [tf, CANDLE]
+      : key === 'sweep_reversal' && tf === '5m'
+        ? [CANDLE, LEVELS]
+        : [CANDLE];
     expect(made).toEqual([{ strategy: key, method, args }]);
   });
 
@@ -175,6 +205,10 @@ describe('runnerOf: what a strategy found', () => {
     ['pattern_breakout', { target: 4040.5 }, null, 4040.5],
     ['hourly_trend', { trend: 'UP' }, null, null],
     ['confluence', { votes: ['TREND_1H'] }, null, null],
+    ['level_reaction', { kind: 'PDH' }, null, null],
+    ['trend_momentum', { trend1h: 'UP' }, null, null],
+    ['band_reversion', { band: 4000 }, null, null],
+    ['session_breakout', { session: 'LONDON' }, null, null],
   ] as const)(
     '%s gives the setup with its facts as the source',
     (key, facts, sweptLevelId, structureTarget) => {

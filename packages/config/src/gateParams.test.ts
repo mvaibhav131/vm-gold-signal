@@ -12,11 +12,34 @@ import { describe, expect, it } from 'vitest';
 import { advisoryModesOf, gateParamsOf, requiredTimeframes } from './gateParams';
 import { defaultStrategyConfig } from './strategy';
 
+/** The paper strategies of December 2026 (H to K): a stop that the strategy keeps in ATR(5m), so a gate wide enough for it. */
+const PAPER_KEYS = [
+  'level_reaction',
+  'trend_momentum',
+  'band_reversion',
+  'session_breakout',
+] as const;
+
 describe('the gates of a strategy config, as the engine reads them', () => {
-  it.each(STRATEGY_KEYS.filter((key) => key !== 'hourly_trend' && key !== 'confluence'))(
-    '%s: the default config gives exactly the defaults of core',
+  it.each(
+    STRATEGY_KEYS.filter(
+      (key) =>
+        key !== 'hourly_trend' &&
+        key !== 'confluence' &&
+        !(PAPER_KEYS as readonly string[]).includes(key),
+    ),
+  )('%s: the default config gives exactly the defaults of core', (key) => {
+    expect(gateParamsOf(defaultStrategyConfig(key))).toEqual(GATE_DEFAULTS);
+  });
+
+  it.each(PAPER_KEYS)(
+    '%s: the defaults of core with the stop of 1.2 to 4.5 ATR(5m) and a first target as far as the stop',
     (key) => {
-      expect(gateParamsOf(defaultStrategyConfig(key))).toEqual(GATE_DEFAULTS);
+      expect(gateParamsOf(defaultStrategyConfig(key))).toEqual({
+        ...GATE_DEFAULTS,
+        stopAtr: [1.2, 4.5],
+        tp1MaxAtr: 4.5,
+      });
     },
   );
 
