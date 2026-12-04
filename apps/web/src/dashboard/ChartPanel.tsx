@@ -20,6 +20,7 @@ import { KEYS, useDisplayTz, useOpenSignals, useQuote, useSnapshot } from '../da
 import { formatPrice, midOf } from '../format/format';
 import { signalLabel } from '../format/signal';
 import { ChartToolbar } from './chart/ChartToolbar';
+import { ALL_OBJECTS, ALL_OVERLAYS, chosenObjects, chosenOverlays } from './chart/layers';
 import {
   PREFS_KEY,
   parsePrefs,
@@ -79,7 +80,6 @@ const OBJECT_CHOICES = [
 ] as const;
 
 const DEFAULT_SHOWN = ['ema20', 'ema50', 'ema200', 'levels', 'trendlines', 'zones'];
-const OVERLAY_NAMES = new Set<string>(OVERLAY_CHOICES.map((c) => c.value));
 
 /** Whether the owner folded the chart away on a phone ("folded"), kept in this browser. The chart is open until then. */
 const PHONE_FOLD_KEY = 'vmgs.chart.phone.fold.v1';
@@ -157,18 +157,16 @@ function ChartBody() {
     };
   }, [fullscreen, tool]);
 
+  // The chart asks for every overlay and kind of object once: the chips below only choose what is drawn, so a click never waits
+  // for the server (the answer depends on the timeframe alone).
   const query = useMemo<CandlesQuery>(
-    () => ({
-      tf,
-      limit: CANDLE_LIMIT,
-      overlays: shown.filter((name) => OVERLAY_NAMES.has(name)).join(','),
-      objects: shown.filter((name) => !OVERLAY_NAMES.has(name) && name !== 'levels').join(','),
-    }),
-    [tf, shown],
+    () => ({ tf, limit: CANDLE_LIMIT, overlays: ALL_OVERLAYS, objects: ALL_OBJECTS }),
+    [tf],
   );
   const candles = useQuery({
     queryKey: [...KEYS.candles, query],
-    queryFn: () => api.getCandles(query),
+    // The answer says which timeframe it is for: after a switch the old chart stays until the new candles have come.
+    queryFn: async () => ({ ...(await api.getCandles(query)), tf }),
     // A candle is stored a moment after it closes: ask again just after the next close (the candle that is forming now is
     // drawn from the quote stream meanwhile).
     refetchInterval: () => candleRefetchDelayMs(tf, Date.now()),
@@ -192,6 +190,20 @@ function ChartBody() {
   );
 
   const data = candles.data;
+  // The chart keeps the timeframe of the candles it has: right after a switch that is the old one, until the new ones arrive.
+  const shownTf = data?.tf ?? tf;
+  // Their identity only changes when the answer or the chips do (the query keeps what has not changed), so the chart does not
+  // build the objects again at every refetch.
+  const rawOverlays = data?.overlays;
+  const rawObjects = data?.objects;
+  const overlays = useMemo(
+    () => (rawOverlays ? chosenOverlays(rawOverlays, shown) : {}),
+    [rawOverlays, shown],
+  );
+  const objects = useMemo(
+    () => (rawObjects ? chosenObjects(rawObjects, shown) : []),
+    [rawObjects, shown],
+  );
   const last = data?.candles.at(-1);
   const showLevels = shown.includes('levels');
   const livePrice = quote ? midOf(quote.bid, quote.ask) : null;
@@ -272,28 +284,31 @@ function ChartBody() {
       <div
         className="chart-box"
         role="group"
+        // a switch of timeframe is waiting for its candles: the old chart stays, a little dimmed
+        data-loading={candles.isPlaceholderData ? 'true' : undefined}
+        aria-busy={candles.isPlaceholderData}
         aria-label={
           last
-            ? `XAUUSD ${tf} ${CHART_WORD[prefs.chartType]} chart. Last close ${formatPrice(last.c)}. ${String(data?.candles.length ?? 0)} candles.`
+            ? `XAUUSD ${shownTf} ${CHART_WORD[prefs.chartType]} chart. Last close ${formatPrice(last.c)}. ${String(data?.candles.length ?? 0)} candles.`
             : data
-              ? `XAUUSD ${tf} ${CHART_WORD[prefs.chartType]} chart, no candles yet`
+              ? `XAUUSD ${shownTf} ${CHART_WORD[prefs.chartType]} chart, no candles yet`
               : `XAUUSD ${CHART_WORD[prefs.chartType]} chart, loading`
         }
       >
         {data ? (
           <Suspense fallback={<Skeleton height="100%" radius="md" />}>
             <PriceChart
-              key={`${tf}-${prefs.chartType}`}
-              tf={tf}
+              key={`${shownTf}-${prefs.chartType}`}
+              tf={shownTf}
               candles={data.candles}
-              overlays={data.overlays}
+              overlays={overlays}
               levels={showLevels ? data.levels : []}
-              objects={data.objects}
+              objects={objects}
               signals={signals}
               livePrice={livePrice}
               tick={tick}
               clockOffsetMs={clockOffsetMs}
-              initialBars={INITIAL_BARS[tf]}
+              initialBars={INITIAL_BARS[shownTf]}
               scheme={scheme}
               timeZone={timeZone}
               chartType={prefs.chartType}
@@ -312,7 +327,8 @@ function ChartBody() {
 
       {data?.candles.length === 0 && (
         <Text size="sm" c="dimmed" data-testid="chart-empty">
-          No {tf} candles have been recorded yet. The chart fills as the worker records the market.
+          No {shownTf} candles have been recorded yet. The chart fills as the worker records the
+          market.
         </Text>
       )}
 
@@ -320,7 +336,7 @@ function ChartBody() {
       {data && (
         <Stack gap={4}>
           <Group gap="md" data-testid="chart-legend">
-            {Object.entries(data.overlays).map(([name, values]) => {
+            {Object.entries(overlays).map(([name, values]) => {
               const value = values.at(-1);
               return (
                 <Text size="xs" key={name} data-testid={`legend-${name}`}>

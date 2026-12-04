@@ -33,6 +33,8 @@ export interface IndicatorHandle {
   readonly id: IndicatorId;
   readonly parts: Part[];
   readonly levels: IPriceLine[];
+  /** The candles that the values on the chart were computed from: the same candles again need no new computation. */
+  source: readonly CandleLike[] | null;
 }
 
 /** The size of a pane under the price, against the price pane (1). */
@@ -107,10 +109,11 @@ function create(chart: IChartApi, id: IndicatorId): IndicatorHandle {
       );
     }
   }
-  return { id, parts, levels };
+  return { id, parts, levels, source: null };
 }
 
 function setData(handle: IndicatorHandle, candles: readonly CandleLike[]) {
+  handle.source = candles;
   const values = computeIndicator(handle.id, candles);
   for (const part of handle.parts) {
     const list = values[part.spec.key] ?? [];
@@ -158,7 +161,8 @@ function layoutPanes(chart: IChartApi) {
 
 /**
  * Brings the indicators on the chart to `wanted`: the ones that are no longer wanted go (and their panes with them), new ones
- * are made, and every one gets its values from `candles`. Returns whether the number of panes changed.
+ * are made, and every one gets its values from `candles`. An indicator that already has the values of these very candles is
+ * left alone, so adding one indicator does not work out the others again.
  */
 export function syncIndicators(
   chart: IChartApi,
@@ -177,7 +181,7 @@ export function syncIndicators(
       handle = create(chart, id);
       handles.set(id, handle);
     }
-    setData(handle, candles);
+    if (handle.source !== candles) setData(handle, candles);
   }
   dropEmptyPanes(chart);
   layoutPanes(chart);

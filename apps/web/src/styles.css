@@ -579,6 +579,12 @@ body {
 .chart-box {
   position: relative;
   height: clamp(380px, 62vh, 680px);
+  transition: opacity 0.15s ease;
+}
+
+/* A new timeframe is on its way: the old chart stays, a little dimmed, instead of a blank box. */
+.chart-box[data-loading='true'] {
+  opacity: 0.55;
 }
 
 @media (max-width: 47.99em) {

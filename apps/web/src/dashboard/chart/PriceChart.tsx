@@ -746,7 +746,7 @@ export default function PriceChart(props: PriceChartProps) {
         h.primitives.push(primitive);
       }
     }
-  }, [objects, candles, scheme, timeZone, chartType]);
+  }, [objects, scheme, timeZone, chartType]);
 
   // An arrow at the candle where each open signal was produced.
   useEffect(() => {

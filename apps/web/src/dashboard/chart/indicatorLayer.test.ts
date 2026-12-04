@@ -48,6 +48,41 @@ function add(id: IndicatorId) {
   return added;
 }
 
+describe('which indicators are worked out again', () => {
+  const setDataOf = (handles: Map<IndicatorId, IndicatorHandle>, id: IndicatorId) => {
+    const api = handles.get(id)?.parts[0]?.api;
+    return vi.mocked((api as { setData: (...args: unknown[]) => void }).setData);
+  };
+
+  it('works out only the new one when an indicator is added', () => {
+    const { chart } = fakeChart();
+    const handles = new Map<IndicatorId, IndicatorHandle>();
+    syncIndicators(chart, handles, ['rsi'], CANDLES);
+    syncIndicators(chart, handles, ['rsi', 'macd'], CANDLES);
+    expect(setDataOf(handles, 'rsi')).toHaveBeenCalledTimes(1);
+    expect(setDataOf(handles, 'macd')).toHaveBeenCalledTimes(1);
+  });
+
+  it('works every one out again when the candles are new ones', () => {
+    const { chart } = fakeChart();
+    const handles = new Map<IndicatorId, IndicatorHandle>();
+    syncIndicators(chart, handles, ['rsi', 'macd'], CANDLES);
+    syncIndicators(chart, handles, ['rsi', 'macd'], [...CANDLES]);
+    expect(setDataOf(handles, 'rsi')).toHaveBeenCalledTimes(2);
+    expect(setDataOf(handles, 'macd')).toHaveBeenCalledTimes(2);
+  });
+
+  it('works an indicator out again when it is taken away and put back', () => {
+    const { chart } = fakeChart();
+    const handles = new Map<IndicatorId, IndicatorHandle>();
+    syncIndicators(chart, handles, ['rsi'], CANDLES);
+    syncIndicators(chart, handles, [], CANDLES);
+    expect(handles.size).toBe(0);
+    syncIndicators(chart, handles, ['rsi'], CANDLES);
+    expect(setDataOf(handles, 'rsi')).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('what an indicator does to the price scale', () => {
   it('never lets an overlay on the price stretch it: the scale fits the candles', () => {
     for (const id of OVERLAY_INDICATORS) {

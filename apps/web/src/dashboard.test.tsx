@@ -5,6 +5,7 @@ import { QUALITY_GROUPS } from '@vmgs/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ApiClient } from './api/client';
+import { ALL_OBJECTS, ALL_OVERLAYS } from './dashboard/chart/layers';
 import { GROUP_LABELS } from './format/signal';
 import { MOCK_PASSWORD, MOCK_USERNAME, createMockClient } from './mocks/mockClient';
 import { memoryStorage, renderApp } from './test-utils';
@@ -350,10 +351,6 @@ describe('the rest of the dashboard', () => {
     await waitFor(() => {
       expect(spy).toHaveBeenCalledWith(expect.objectContaining({ tf: '15m' }));
     });
-    await user.click(within(panel).getByRole('checkbox', { name: 'Fibonacci' }));
-    await waitFor(() => {
-      expect(spy.mock.calls.some(([query]) => (query.objects ?? '').includes('fib'))).toBe(true);
-    });
     // The legend is the same information as text.
     const legend = await within(panel).findByTestId('chart-legend');
     await waitFor(() => {
@@ -361,6 +358,60 @@ describe('the rest of the dashboard', () => {
     });
     expect(await within(panel).findByTestId('chart-levels')).toHaveTextContent(/PDH \d{4}\.\d{3}/);
     expect(within(panel).queryByTestId('chart-empty')).toBeNull();
+  });
+
+  it('asks for every overlay and kind of object once, and a chip is only a choice of what is drawn', async () => {
+    const user = userEvent.setup();
+    const { client } = await start('two-open');
+    const spy = vi.spyOn(client, 'getCandles');
+    const panel = within(await screen.findByTestId('chart-panel'));
+    await user.click(panel.getByRole('radio', { name: '15m' }));
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({ tf: '15m', overlays: ALL_OVERLAYS, objects: ALL_OBJECTS }),
+      );
+    });
+    await panel.findByRole('group', { name: /^XAUUSD 15m candlestick chart\. Last close/ });
+    spy.mockClear();
+
+    // Supertrend is not among the lines that are on at first, and its answer is already here.
+    expect(panel.queryByTestId('legend-supertrend')).toBeNull();
+    await user.click(panel.getByRole('checkbox', { name: 'Supertrend' }));
+    expect(await panel.findByTestId('legend-supertrend')).toHaveTextContent(/Supertrend \d{4}\./);
+    await user.click(panel.getByRole('checkbox', { name: 'EMA 20' }));
+    await waitFor(() => {
+      expect(panel.queryByTestId('legend-ema20')).toBeNull();
+    });
+    await user.click(panel.getByRole('checkbox', { name: 'Fibonacci' }));
+    await user.click(panel.getByRole('checkbox', { name: 'Patterns' }));
+    await user.click(panel.getByRole('checkbox', { name: 'EMA 20' }));
+    expect(await panel.findByTestId('legend-ema20')).toBeInTheDocument();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('keeps the old chart, dimmed, until the candles of a new timeframe have come', async () => {
+    const user = userEvent.setup();
+    const { client } = await start('two-open');
+    const real = client.getCandles.bind(client);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(client, 'getCandles').mockImplementation(async (query) => {
+      if (query.tf === '15m') await gate;
+      return real(query);
+    });
+    const panel = within(await screen.findByTestId('chart-panel'));
+    const old = await panel.findByRole('group', { name: /^XAUUSD 5m candlestick chart\./ });
+    expect(old).not.toHaveAttribute('data-loading');
+    await user.click(panel.getByRole('radio', { name: '15m' }));
+    await waitFor(() => {
+      expect(old).toHaveAttribute('data-loading', 'true');
+    });
+    expect(old).toHaveAccessibleName(/^XAUUSD 5m candlestick chart\./);
+    release();
+    const fresh = await panel.findByRole('group', { name: /^XAUUSD 15m candlestick chart\./ });
+    expect(fresh).not.toHaveAttribute('data-loading');
   });
 
   it('says so, and does not leave a blank box, when a timeframe has no candles yet', async () => {
