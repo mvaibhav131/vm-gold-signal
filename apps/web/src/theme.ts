@@ -70,6 +70,9 @@ export const theme = createTheme({
   // with 0.2 the text on red, green and gold is dark, which axe accepts.
   luminanceThreshold: 0.2,
   defaultRadius: 'md',
+  // The hand on everything that can be clicked: Mantine leaves the arrow on the checkboxes, the radio buttons, the chips,
+  // the switches, the segmented controls and the selects unless the theme asks for it.
+  cursorType: 'pointer',
   // System fonts only: nothing is downloaded, the app works offline and costs nothing.
   fontFamily:
     'Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',

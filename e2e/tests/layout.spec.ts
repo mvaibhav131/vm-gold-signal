@@ -18,7 +18,7 @@ async function checkStatusBarRows(page: Page) {
   const logoutBox = await box(bar.getByRole('button', { name: 'Log out' }));
   const toggleBox = await box(bar.getByTestId('theme-toggle'));
 
-  // Row 1 holds the price, row 2 the chips and the account controls: they share a row.
+  // Row 1 holds the price and its change, row 2 the chips (spread, feed, session ...) and the account controls: they share a row.
   expect(sessionBox.y).toBeGreaterThan(priceBox.y + priceBox.height - 4);
   expect(
     Math.abs(logoutBox.y + logoutBox.height / 2 - (sessionBox.y + sessionBox.height / 2)),
@@ -114,6 +114,107 @@ test.describe('desktop layout', () => {
     expect(content.width).toBeLessThanOrEqual(1400);
   });
 
+  test('the labels of the status bar sit on one line and the values on one line under them', async ({
+    page,
+  }) => {
+    await logIn(page);
+    await page.setViewportSize({ width: 1920, height: 900 });
+    const tops = await page
+      .locator('.status-label')
+      .evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().top));
+    expect(tops.length).toBe(9);
+    expect(Math.max(...tops) - Math.min(...tops), 'the labels are level').toBeLessThan(1.5);
+    // the price is taller (its bid and ask hang under it): its digits are what stands level with the other values
+    const values = [
+      page.locator('.px').first(),
+      page.getByTestId('status-change'),
+      page.getByTestId('status-spread'),
+      page.getByTestId('status-freshness'),
+      page.getByTestId('status-session'),
+      page.getByTestId('status-regime'),
+      page.getByTestId('status-engine'),
+      page.getByTestId('status-mode'),
+      page.getByTestId('status-strategy'),
+      page.getByRole('region', { name: 'Market status' }).getByRole('button', { name: 'Log out' }),
+    ];
+    const middles: number[] = [];
+    for (const value of values) {
+      const rect = await box(value);
+      middles.push(rect.y + rect.height / 2);
+    }
+    expect(Math.max(...middles) - Math.min(...middles), 'the values are level').toBeLessThan(5);
+
+    // a chip (the spread and the feed too) is centred under its label, not left at the label's edge with its width hanging to the right
+    const offsets = await page
+      .locator('.status-stat:not(.status-stat-start)')
+      .evaluateAll((stats) =>
+        stats.map((stat) => {
+          const label = stat.querySelector('.status-label')?.getBoundingClientRect();
+          const value = stat.children[1]?.getBoundingClientRect();
+          if (!label || !value) return Number.POSITIVE_INFINITY;
+          return label.left + label.width / 2 - (value.left + value.width / 2);
+        }),
+      );
+    expect(offsets.length).toBe(7);
+    for (const offset of offsets) expect(Math.abs(offset)).toBeLessThan(1.5);
+  });
+
+  test('the hand shows over everything that can be clicked: checkboxes, radio buttons, chips and the menu button', async ({
+    page,
+  }) => {
+    await logIn(page);
+    const cursorOf = (locator: Locator) =>
+      locator.first().evaluate((element) => getComputedStyle(element).cursor);
+    expect(await cursorOf(page.getByTestId('chart-timeframe').locator('label'))).toBe('pointer');
+    expect(await cursorOf(page.getByTestId('chart-overlays').locator('label'))).toBe('pointer');
+    expect(await cursorOf(page.getByTestId('nav-toggle'))).toBe('pointer');
+    await page.getByTestId('indicators-button').click();
+    await expect(page.getByTestId('indicators-menu')).toBeVisible();
+    expect(await cursorOf(page.getByTestId('indicators-menu').locator('label'))).toBe('pointer');
+  });
+
+  test('the menu closes to a rail of icons, the page gets wider, and the choice is kept after a reload', async ({
+    page,
+  }) => {
+    await logIn(page);
+    await page.setViewportSize({ width: 1920, height: 900 });
+    const navbar = page.getByTestId('app-navbar');
+    const rail = page.locator('.mantine-AppShell-navbar');
+    const content = page.locator('#page');
+    const openRail = await box(rail);
+    const openContent = await box(content);
+    expect(openRail.width).toBeGreaterThanOrEqual(196);
+
+    await page.getByRole('button', { name: 'Collapse the menu' }).click();
+    await expect(navbar).toHaveAttribute('data-collapsed', 'true');
+    await expect.poll(async () => (await box(rail)).width).toBeLessThan(80);
+    const closedRail = await box(rail);
+    expect(closedRail.width).toBeGreaterThanOrEqual(56);
+    // only the icons show, and each link is still named (screen readers, and the tooltip)
+    for (const name of ['Dashboard', 'Signals', 'Analytics', 'News', 'System']) {
+      const link = page.getByRole('link', { name, exact: true });
+      await expect(link.locator('svg')).toBeVisible();
+      await expect(link).toHaveAttribute('title', name);
+      expect((await box(link)).width).toBeLessThanOrEqual(closedRail.width);
+    }
+    // the page uses the room: wider than with the menu open, still with a limit
+    await expect
+      .poll(async () => (await box(content)).width)
+      .toBeGreaterThan(openContent.width + 150);
+    expect((await box(content)).width).toBeLessThanOrEqual(1760);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+
+    // kept in this browser
+    await page.reload();
+    await expect(navbar).toHaveAttribute('data-collapsed', 'true');
+    await page.getByRole('button', { name: 'Expand the menu' }).click();
+    await expect(navbar).toHaveAttribute('data-collapsed', 'false');
+    await expect.poll(async () => (await box(rail)).width).toBeGreaterThanOrEqual(196);
+  });
+
   test('the status bar stays on top while the page scrolls', async ({ page }) => {
     await logIn(page);
     await page.setViewportSize({ width: 1440, height: 300 });
@@ -145,7 +246,8 @@ test.describe('phone layout', () => {
   }) => {
     await logIn(page);
     const bar = await checkStatusBarRows(page);
-    // two rows for the price and a row for the chips, also in a wide font (three rows for the price would be 230 px)
+    // a row for the price and its change and a row for the chips and the buttons (spread, feed and the rest scroll sideways),
+    // also in a wide font
     expect(bar.height).toBeLessThan(200);
 
     const chips = page.getByRole('group', { name: 'Market details' });

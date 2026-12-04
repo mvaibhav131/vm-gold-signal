@@ -37,6 +37,24 @@ export function MoonIcon() {
   );
 }
 
+/** Two chevrons that point left: the menu closes to a rail. */
+export function CollapseIcon() {
+  return (
+    <Icon>
+      <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />
+    </Icon>
+  );
+}
+
+/** Two chevrons that point right: the rail opens to the full menu. */
+export function ExpandIcon() {
+  return (
+    <Icon>
+      <path d="M13 17l5-5-5-5M6 17l5-5-5-5" />
+    </Icon>
+  );
+}
+
 export function DashboardIcon() {
   return (
     <Icon>

@@ -11,7 +11,7 @@ import { WhyNoSignalCard } from './WhyNoSignalCard';
 
 /**
  * The dashboard (05_UI_Spec section 4). The page order in the document is the phone order:
- * open signals (or the card that says why there are none), chart, counters, next event.
+ * chart (open), open signals (or the card that says why there are none), counters, next event.
  * On a wide screen the stylesheet places the chart on the left and the signals on the right.
  */
 export function DashboardPage() {
@@ -26,8 +26,8 @@ export function DashboardPage() {
         <PreviewPicker />
       </Group>
       <div className="dash-grid">
-        <OpenSignalsPanel />
         <ChartPanel />
+        <OpenSignalsPanel />
         <CountersRow />
         <div className="dash-bottom">
           <EventsCard />

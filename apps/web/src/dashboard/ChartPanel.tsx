@@ -81,6 +81,9 @@ const OBJECT_CHOICES = [
 const DEFAULT_SHOWN = ['ema20', 'ema50', 'ema200', 'levels', 'trendlines', 'zones'];
 const OVERLAY_NAMES = new Set<string>(OVERLAY_CHOICES.map((c) => c.value));
 
+/** Whether the owner folded the chart away on a phone ("folded"), kept in this browser. The chart is open until then. */
+const PHONE_FOLD_KEY = 'vmgs.chart.phone.fold.v1';
+
 const CHART_WORD: Readonly<Record<ChartType, string>> = {
   candles: 'candlestick',
   heikin: 'Heikin Ashi',
@@ -240,7 +243,13 @@ function ChartBody() {
         />
       </Group>
 
-      <Group gap={6} role="group" aria-label="Chart overlays" data-testid="chart-overlays">
+      <Group
+        gap={6}
+        role="group"
+        aria-label="Chart overlays"
+        className="chart-chips"
+        data-testid="chart-overlays"
+      >
         <Chip.Group multiple value={shown} onChange={setShown}>
           {[...OVERLAY_CHOICES, ...OBJECT_CHOICES].map((choice) => (
             <Chip key={choice.value} value={choice.value} size="xs" variant="outline">
@@ -344,19 +353,30 @@ function ChartBody() {
 }
 
 /**
- * The chart card. On a phone it starts collapsed (05_UI_Spec section 4), so the signals come
- * first and the chart is only built when it is opened.
+ * The chart card. On a phone it is the first thing under the status bar and starts open, so that the chart is on the screen
+ * when the page opens (05_UI_Spec section 4); a tap on its title folds it away to bring the signals up, and the choice is kept
+ * in this browser. The chart is only built while it is open.
  */
 export function ChartPanel() {
   const isPhone = useMediaQuery('(max-width: 47.99em)', undefined, {
     getInitialValueInEffect: false,
   });
-  const [opened, setOpened] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(() =>
+    readStored(PHONE_FOLD_KEY) === 'folded' ? null : 'chart',
+  );
 
   return (
     <section aria-label="Chart" className="dash-chart" data-testid="chart-section">
       {isPhone ? (
-        <Accordion variant="separated" radius="md" value={opened} onChange={setOpened}>
+        <Accordion
+          variant="separated"
+          radius="md"
+          value={opened}
+          onChange={(value) => {
+            setOpened(value);
+            writeStored(PHONE_FOLD_KEY, value === null ? 'folded' : 'open');
+          }}
+        >
           <Accordion.Item value="chart">
             <Accordion.Control>Chart</Accordion.Control>
             <Accordion.Panel>{opened === 'chart' && <ChartBody />}</Accordion.Panel>

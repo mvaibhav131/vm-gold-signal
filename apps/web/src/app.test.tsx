@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { sessionAt } from '@vmgs/core';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { labelOf } from './format/format';
+import { NAV_COLLAPSED_KEY } from './layout/navPrefs';
 import { MOCK_PASSWORD, MOCK_USERNAME, createMockClient } from './mocks/mockClient';
 import { mockSignalId } from './mocks/signals';
 import { memoryStorage, renderApp } from './test-utils';
@@ -142,6 +143,54 @@ describe('theme switch', () => {
     await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
     expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'dark');
     window.localStorage.clear();
+  });
+});
+
+describe('the menu on a wide screen', () => {
+  async function openDashboard() {
+    const user = userEvent.setup();
+    renderApp({ route: '/login' });
+    await logIn(user);
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    return user;
+  }
+
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('closes to a rail of icons and opens again: the names stay for screen readers and are the tooltips, and the choice is kept in this browser', async () => {
+    window.localStorage.clear();
+    const user = await openDashboard();
+    const menu = within(screen.getByTestId('app-navbar'));
+    const page = document.getElementById('page');
+    expect(screen.getByTestId('app-navbar')).toHaveAttribute('data-collapsed', 'false');
+    expect(menu.getByRole('link', { name: 'Signals' })).not.toHaveAttribute('title');
+    expect(page).not.toHaveClass('page-wide');
+
+    await user.click(screen.getByRole('button', { name: 'Collapse the menu' }));
+    expect(screen.getByTestId('app-navbar')).toHaveAttribute('data-collapsed', 'true');
+    for (const name of ['Dashboard', 'Signals', 'Analytics', 'News', 'System']) {
+      expect(menu.getByRole('link', { name })).toHaveAttribute('title', name);
+    }
+    expect(page).toHaveClass('page-wide');
+    expect(window.localStorage.getItem(NAV_COLLAPSED_KEY)).toBe('true');
+    expect(screen.queryByText(/Preview mode: every number on screen is simulated/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Expand the menu' }));
+    expect(screen.getByTestId('app-navbar')).toHaveAttribute('data-collapsed', 'false');
+    expect(page).not.toHaveClass('page-wide');
+    expect(window.localStorage.getItem(NAV_COLLAPSED_KEY)).toBe('false');
+    expect(
+      screen.getByText(/Preview mode: every number on screen is simulated/),
+    ).toBeInTheDocument();
+  });
+
+  it('starts closed for an owner who closed it before, and open for a new browser', async () => {
+    window.localStorage.setItem(NAV_COLLAPSED_KEY, 'true');
+    await openDashboard();
+    expect(screen.getByTestId('app-navbar')).toHaveAttribute('data-collapsed', 'true');
+    expect(screen.getByRole('button', { name: 'Expand the menu' })).toBeInTheDocument();
   });
 });
 

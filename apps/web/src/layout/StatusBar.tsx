@@ -40,10 +40,18 @@ function ChipBadge({ chip, testId }: { chip: Chip; testId: string }) {
   );
 }
 
-/** A label above its value, the same shape for every item of the bar. */
-function Stat({ label, children }: { label: string; children: ReactNode }) {
+/** A label above its value, the same shape for every item of the bar. The value is centred under its label, except for the two items that start the bar (the price and its change), which stand at the left. */
+function Stat({
+  label,
+  start = false,
+  children,
+}: {
+  label: string;
+  start?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="status-stat">
+    <div className={start ? 'status-stat status-stat-start' : 'status-stat'}>
       <span className="status-label">{label}</span>
       {children}
     </div>
@@ -72,7 +80,7 @@ function DayChangeStat({ price }: { price: number | null }) {
   const text =
     change === null ? '—' : `${signedFixed(change.change, 3)} (${signedFixed(change.pct, 2)}%)`;
   return (
-    <Stat label={label}>
+    <Stat label={label} start>
       <Text
         fw={600}
         className={`status-change status-change-${direction}`}
@@ -97,15 +105,19 @@ function DayChangeStat({ price }: { price: number | null }) {
 
 /**
  * The global status bar: always visible, every state written as text (05_UI_Spec section 3).
- * On a wide screen it is one line: the price with its change, the spread and the feed, then the market state chips and the
- * account controls (it wraps to a second line when the window is too narrow for one). On a phone the price comes first and
- * the chips scroll sideways inside their own box so the page itself never scrolls sideways.
+ * Every item is a small label with its value under it; the labels all sit on one line and the values on one line under them
+ * (the price, which is taller, hangs its bid and ask below that line). On a wide screen it is one line: the price with its
+ * change, the spread and the feed, then the market state chips and the account controls (it wraps to a second row when the
+ * window is too narrow for one). On a phone the price and its change come first, and the chips (the spread and the feed too)
+ * scroll sideways inside their own box so the page itself never scrolls sideways.
  */
 export function StatusBar() {
   const api = useApi();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const isPhone = useMediaQuery('(max-width: 47.99em)');
+  const isPhone = useMediaQuery('(max-width: 47.99em)', undefined, {
+    getInitialValueInEffect: false,
+  });
   const quote = useQuote();
   const snapshot = useSnapshot();
   const strategies = useStrategies();
@@ -125,28 +137,37 @@ export function StatusBar() {
   const ageMs = quote?.ageMs ?? data?.ageMs ?? 0;
   const mid = bid === undefined || ask === undefined ? null : midOf(bid, ask);
 
+  // On a wide screen the spread and the feed stand beside the price; on a phone there is no room there, and they go first in the
+  // row of chips that scrolls sideways (the bar is then two rows, not three).
+  const spreadStat = (
+    <Stat label="Spread">
+      <Text fw={600} data-testid="status-spread">
+        {spread === undefined ? '—' : formatSpread(spread)}
+      </Text>
+    </Stat>
+  );
+  const feedStat = (
+    <Stat label="Feed">
+      <ChipBadge
+        testId="status-freshness"
+        chip={
+          feedState === undefined
+            ? PENDING
+            : freshnessChip(feedState, ageMs, data?.engine.warmup.progressPct ?? 0)
+        }
+      />
+    </Stat>
+  );
+
   return (
     <div className="status-bar" role="region" aria-label="Market status">
-      <div className="status-row">
-        <Stat label="XAUUSD">
+      <div className="status-row status-row-price">
+        <Stat label="XAUUSD" start>
           <PriceTicker bid={bid} ask={ask} />
         </Stat>
         <DayChangeStat price={mid} />
-        <Stat label="Spread">
-          <Text fw={600} data-testid="status-spread">
-            {spread === undefined ? '—' : formatSpread(spread)}
-          </Text>
-        </Stat>
-        <Stat label="Feed">
-          <ChipBadge
-            testId="status-freshness"
-            chip={
-              feedState === undefined
-                ? PENDING
-                : freshnessChip(feedState, ageMs, data?.engine.warmup.progressPct ?? 0)
-            }
-          />
-        </Stat>
+        {!isPhone && spreadStat}
+        {!isPhone && feedStat}
       </div>
 
       <div className="status-row status-row-chips">
@@ -156,6 +177,8 @@ export function StatusBar() {
           aria-label="Market details"
           tabIndex={isPhone ? 0 : undefined}
         >
+          {isPhone && spreadStat}
+          {isPhone && feedStat}
           <Stat label="Session">
             <ChipBadge
               testId="status-session"

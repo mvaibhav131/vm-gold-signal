@@ -220,7 +220,10 @@ test.describe('the chart', () => {
     page,
     isMobile,
   }) => {
-    test.skip(isMobile, 'the phone opens the chart on demand (see E15)');
+    test.skip(
+      isMobile,
+      'desktop only: the chart is measured at a desktop width (see E15 for the phone)',
+    );
     const errors = collectErrors(page);
     await logIn(page, { scenario: 'two-open' });
     const chart = page.getByTestId('price-chart');
@@ -261,10 +264,9 @@ test.describe('the chart', () => {
 });
 
 test.describe('the chart tools', () => {
-  async function openChart(page: Page, isMobile: boolean, scenario = 'two-open') {
+  async function openChart(page: Page, scenario = 'two-open') {
     await logIn(page, { scenario });
-    // the phone opens the chart on demand
-    if (isMobile) await page.getByRole('button', { name: 'Chart', exact: true }).click();
+    // the chart is open when the page opens, on a phone too
     const chart = page.getByTestId('price-chart');
     await expect(chart.locator('canvas').first()).toBeVisible();
     await expect(chart).toHaveAttribute('data-panes', '1');
@@ -309,10 +311,9 @@ test.describe('the chart tools', () => {
 
   test('indicators go over the price or into panes under it, with their numbers, and can be taken away', async ({
     page,
-    isMobile,
   }) => {
     const errors = collectErrors(page);
-    const chart = await openChart(page, isMobile);
+    const chart = await openChart(page);
 
     await page.getByTestId('indicators-button').click();
     await page.getByRole('checkbox', { name: 'RSI', exact: true }).check();
@@ -352,10 +353,9 @@ test.describe('the chart tools', () => {
 
   test('the time to the close of the candle counts down, for the timeframe that is shown', async ({
     page,
-    isMobile,
   }) => {
     const errors = collectErrors(page);
-    const chart = await openChart(page, isMobile);
+    const chart = await openChart(page);
     // 5m: up to 5 minutes; it runs down by the second (the label itself is drawn on the price axis by the chart)
     await expect(chart).toHaveAttribute('data-countdown', /^0[0-4]:\d{2}$|^05:00$/);
     const first = await chart.getAttribute('data-countdown');
@@ -383,7 +383,7 @@ test.describe('the chart tools', () => {
     test.skip(isMobile, 'moving with the mouse');
     const errors = collectErrors(page);
     // a closed market sends no quotes, so the picture stands still between two measures
-    const chart = await openChart(page, isMobile, 'market-closed');
+    const chart = await openChart(page, 'market-closed');
     let seen = await topOfCandles(chart);
     await expect
       .poll(async () => {
@@ -417,10 +417,9 @@ test.describe('the chart tools', () => {
 
   test('the type of chart can be candles, Heikin Ashi or a line, and it is kept for the next visit', async ({
     page,
-    isMobile,
   }) => {
     const errors = collectErrors(page);
-    const chart = await openChart(page, isMobile);
+    const chart = await openChart(page);
     await expect(chart).toHaveAttribute('data-type', 'candles');
     for (const [label, type] of [
       ['Heikin Ashi', 'heikin'],
@@ -444,7 +443,7 @@ test.describe('the chart tools', () => {
   }) => {
     test.skip(isMobile, 'drawing is checked with the mouse');
     const errors = collectErrors(page);
-    const chart = await openChart(page, isMobile);
+    const chart = await openChart(page);
     await expect(chart).toHaveAttribute('data-drawings', '0');
     const hint = page.getByTestId('chart-hint');
     const draw = async (name: string, hintText: RegExp) => {
@@ -507,10 +506,9 @@ test.describe('the chart tools', () => {
 
   test('full screen lays the chart over the whole window, and Escape or the button puts it back', async ({
     page,
-    isMobile,
   }) => {
     const errors = collectErrors(page);
-    const chart = await openChart(page, isMobile);
+    const chart = await openChart(page);
     const panel = page.getByTestId('chart-panel');
     const view = page.viewportSize() ?? { width: 0, height: 0 };
     const normal = await box(chart);
@@ -548,7 +546,7 @@ test.describe('the chart tools', () => {
     isMobile,
   }) => {
     test.skip(!isMobile, 'phone only');
-    const chart = await openChart(page, isMobile);
+    const chart = await openChart(page);
     const view = page.viewportSize() ?? { width: 0, height: 0 };
     for (const id of ['chart-type', 'indicators-button', 'draw-button', 'chart-fullscreen']) {
       const rect = await box(page.getByTestId(id));
@@ -586,7 +584,10 @@ test.describe('the chart (basics)', () => {
     page,
     isMobile,
   }) => {
-    test.skip(isMobile, 'the phone opens the chart on demand (see E15)');
+    test.skip(
+      isMobile,
+      'desktop only: the chart is measured at a desktop width (see E15 for the phone)',
+    );
     const errors = collectErrors(page);
     await logIn(page, { scenario: 'two-open' });
     const chart = page.getByTestId('price-chart');
@@ -637,7 +638,7 @@ test.describe('E15 responsive', () => {
       page.getByRole('navigation', { name: 'Main navigation', exact: true }),
     ).toBeHidden();
 
-    const order = ['status-price', 'open-signals', 'chart-section', 'counters', 'events-card'];
+    const order = ['status-price', 'chart-section', 'open-signals', 'counters', 'events-card'];
     let previousY = -1;
     for (const testId of order) {
       const y = (await box(page.getByTestId(testId))).y;
@@ -657,13 +658,41 @@ test.describe('E15 responsive', () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  test('phone: the chart starts collapsed and opens on demand', async ({ page, isMobile }) => {
+  test('phone: the chart is open when the page opens, on the first screen, and folds away on a tap', async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(!isMobile, 'phone only');
     const errors = collectErrors(page);
     await logIn(page, { scenario: 'two-open' });
+    const chart = page.getByTestId('price-chart');
+    await expect(chart).toBeVisible();
+    await expect(chart.locator('canvas').first()).toBeVisible();
+    // on the first screen: the top of the chart is above the bottom tabs, without a scroll
+    const view = page.viewportSize() ?? { width: 0, height: 0 };
+    const tabs = await box(page.getByRole('navigation', { name: 'Main navigation, bottom tabs' }));
+    const plot = await box(chart);
+    expect(plot.y).toBeGreaterThanOrEqual(0);
+    expect(plot.y).toBeLessThan(tabs.y - 120);
+    expect(tabs.y + tabs.height).toBeLessThanOrEqual(view.height + 1);
+    // the chips of the overlays are one row that scrolls inside its own box: they do not push the chart down
+    const chips = await box(page.getByTestId('chart-overlays'));
+    expect(chips.height).toBeLessThan(60);
+
+    const fold = page.getByRole('button', { name: 'Chart', exact: true });
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('price-chart')).toHaveCount(0);
+    // the fold is kept in this browser
+    await page.reload();
+    await page.getByTestId('preview-scenario').selectOption('two-open');
+    await expect(page.getByRole('button', { name: 'Chart', exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
     await expect(page.getByTestId('price-chart')).toHaveCount(0);
     await page.getByRole('button', { name: 'Chart', exact: true }).click();
-    await expect(page.getByTestId('price-chart')).toBeVisible();
     await expect(page.getByTestId('price-chart').locator('canvas').first()).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -725,7 +754,7 @@ test.describe('E17 many open signals, folding them, and hiding them on the chart
     expect(overflowing).toBe(true);
   });
 
-  test('phone: the list is at most three quarters of the screen, and the chart comes after it', async ({
+  test('phone: the chart comes first, then the list, which is at most three quarters of the screen', async ({
     page,
     isMobile,
   }) => {
@@ -737,7 +766,7 @@ test.describe('E17 many open signals, folding them, and hiding them on the chart
     expect(viewport).not.toBeNull();
     expect(list.height).toBeLessThanOrEqual((viewport?.height ?? 0) * 0.76);
     const chart = await box(page.getByTestId('chart-section'));
-    expect(chart.y).toBeGreaterThan(list.y + list.height - 1);
+    expect(list.y).toBeGreaterThan(chart.y + chart.height - 1);
   });
 
   test('with many signals only the newest card is unfolded; one card unfolds, and all fold or unfold at once', async ({
@@ -766,12 +795,10 @@ test.describe('E17 many open signals, folding them, and hiding them on the chart
 
   test('a signal can be hidden on the chart from its card, the Signals switch hides all, and the choice is kept', async ({
     page,
-    isMobile,
   }) => {
     const errors = collectErrors(page);
     await logIn(page, { scenario: 'many-open' });
     const openChart = async () => {
-      if (isMobile) await page.getByRole('button', { name: 'Chart', exact: true }).click();
       await expect(page.getByTestId('price-chart')).toBeVisible();
     };
     const drawn = async (): Promise<string[]> =>

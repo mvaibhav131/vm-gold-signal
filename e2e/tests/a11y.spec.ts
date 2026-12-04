@@ -101,7 +101,10 @@ for (const scheme of ['dark', 'light'] as const) {
       await page.goto('/');
       await expect(page.getByTestId('chart-section')).toBeVisible();
       const fold = page.getByRole('button', { name: 'Chart', exact: true });
-      if (await fold.isVisible()) await fold.click();
+      // on a phone the chart is open already: a tap on its title would fold it
+      if ((await fold.isVisible()) && (await fold.getAttribute('aria-expanded')) === 'false') {
+        await fold.click();
+      }
       await expect(page.getByTestId('price-chart').locator('canvas').first()).toBeVisible();
       expect(await seriousViolations(page)).toEqual([]);
       // the indicator menu, and the legend that an indicator adds. A menu fades in: axe reads colours mid-fade (blended with

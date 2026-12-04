@@ -65,6 +65,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
   padding: 4px 8px 0;
 }
 
@@ -74,6 +75,14 @@ body {
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
+}
+
+/* The name of the product when the menu is a rail. */
+.brand-mark {
+  display: block;
+  padding-top: 6px;
+  text-align: center;
+  letter-spacing: 0.04em;
 }
 
 .brand-caption {
@@ -89,7 +98,7 @@ body {
   z-index: 10;
   display: flex;
   flex-flow: row wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px 28px;
   margin: calc(var(--app-shell-padding, 16px) * -1) calc(var(--app-shell-padding, 16px) * -1)
     var(--app-shell-padding, 16px);
@@ -98,12 +107,13 @@ body {
   border-bottom: 1px solid var(--vm-bar-border);
 }
 
-/* The price group, then the chips: one line on a wide screen (the chips row wraps below only when it has no room). */
+/* The price group, then the chips: one line on a wide screen (the chips row wraps below only when it has no room).
+   Every item starts at the top, so the labels of the whole bar sit on one line. */
 .status-row {
   display: flex;
   flex: 0 0 auto;
   flex-wrap: nowrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px 26px;
 }
 
@@ -118,29 +128,49 @@ body {
   display: flex;
   flex: 1 1 auto;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px 20px;
   min-width: 0;
 }
 
+/* The buttons (36 px high) stand level with the values: a label line and its gap are 17 px, the value row is 28 px high. */
 .status-actions {
   flex: 0 0 auto;
   margin-left: auto;
+  margin-top: 13px;
 }
 
+/* A label on its own line, and under it a row for the value that is as high for every item: a value is centred in that row,
+   so the price, the change, the spread and the chips share their middle line. The price takes the row from its top and hangs
+   its bid and ask under it. */
 .status-stat {
-  display: flex;
+  display: grid;
   flex: 0 0 auto;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
+  grid-template-rows: 14px minmax(28px, auto);
+  justify-items: center;
+  row-gap: 3px;
   min-width: 0;
+}
+
+/* The value is centred under its label, so that a wide chip under a short label does not hang to the right of it. The price and
+   its change start at the left, as the headline of the bar. */
+.status-stat-start {
+  justify-items: start;
+}
+
+.status-stat > :not(.status-label) {
+  align-self: center;
+}
+
+.status-stat > .status-price {
+  align-self: start;
 }
 
 .status-label {
   color: var(--mantine-color-dimmed);
   font-size: 0.6875rem;
   font-weight: 600;
+  line-height: 14px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -218,18 +248,19 @@ body {
   font-size: 0.75em;
 }
 
-/* Phones: the price comes first, and the chips scroll inside their own box. */
+/* Phones: the price and its change come first, and the chips (spread, feed, session ...) scroll inside their own box beside the
+   account buttons. */
 @media (max-width: 47.99em) {
   .status-bar {
     flex-flow: column nowrap;
     align-items: stretch;
-    gap: 8px;
-    padding: 10px var(--app-shell-padding, 16px);
+    gap: 6px;
+    padding: 8px var(--app-shell-padding, 16px);
   }
 
-  .status-row {
+  .status-row-price {
     flex-wrap: wrap;
-    gap: 6px 14px;
+    gap: 4px 16px;
   }
 
   /* A smaller price, so that the price and its change share a row even in a wide font (the bar is two rows, not three). */
@@ -248,14 +279,18 @@ body {
   .status-row-chips {
     flex: 0 0 auto;
     flex-wrap: nowrap;
-    align-items: flex-end;
+    gap: 10px;
   }
 
   .status-chips {
     flex-wrap: nowrap;
     gap: 16px;
-    padding-bottom: 4px;
     overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .status-actions {
+    margin-left: 0;
   }
 }
 
@@ -275,6 +310,39 @@ body {
   gap: 12px;
   padding: 10px 12px;
   border-radius: var(--mantine-radius-md);
+}
+
+/* The button at the bottom of the menu that closes it to a rail and opens it again: it looks like a link of the menu. */
+.nav-toggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The menu closed to a rail: only the icons show. The names stay in the page for screen readers and are the tooltip of the link. */
+.app-navbar[data-collapsed='true'] .nav-item {
+  position: relative;
+  justify-content: center;
+  padding: 10px 0;
+}
+
+.app-navbar[data-collapsed='true'] .nav-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The page may use more of a wide screen when the menu is a rail. */
+.page-wide {
+  max-width: 1760px;
 }
 
 .tab-item {
@@ -405,13 +473,14 @@ body {
 
 /* ---- dashboard (05_UI_Spec section 4) ---- */
 
-/* The document order is the phone order; the wide layout moves the chart to the left. */
+/* The document order is the phone order (the chart first, open, so that it is on the screen when the page opens); the wide
+   layout puts the chart on the left and the signals on the right. */
 .dash-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    'signals'
     'chart'
+    'signals'
     'counters'
     'bottom';
   gap: 16px;
@@ -515,6 +584,18 @@ body {
 @media (max-width: 47.99em) {
   .chart-box {
     height: 400px;
+  }
+
+  /* The chips of the overlays are one row that scrolls sideways (their wrapped rows took a quarter of the screen above the chart). */
+  .chart-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+
+  .chart-chips > * {
+    flex: 0 0 auto;
   }
 }
 

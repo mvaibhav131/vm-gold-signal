@@ -42,7 +42,7 @@ export function PriceTicker({ bid, ask }: { bid: number | undefined; ask: number
 
   if (mid === null || bid === undefined || ask === undefined) {
     return (
-      <Text component="div" lh={1.15} data-testid="status-price">
+      <Text component="div" lh={1.15} className="status-price" data-testid="status-price">
         —
       </Text>
     );
@@ -63,7 +63,13 @@ export function PriceTicker({ bid, ask }: { bid: number | undefined; ask: number
       <span key={index}>{char}</span>
     );
   return (
-    <Text component="div" lh={1.15} data-testid="status-price" data-direction={tick.direction}>
+    <Text
+      component="div"
+      lh={1.15}
+      className="status-price"
+      data-testid="status-price"
+      data-direction={tick.direction}
+    >
       <span className="px">
         <span className="px-int">{chars.slice(0, dot).map((char, i) => digit(char, i))}</span>
         <span className="px-dec">{chars.slice(dot).map((char, i) => digit(char, i + dot))}</span>

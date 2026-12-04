@@ -1,8 +1,8 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { SseEvent } from '@vmgs/contracts';
 import { QUALITY_GROUPS } from '@vmgs/core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ApiClient } from './api/client';
 import { GROUP_LABELS } from './format/signal';
@@ -452,6 +452,61 @@ describe('the chart controls', () => {
     expect(body).toHaveAttribute('data-fullscreen', 'true');
     await user.click(panel.getByRole('button', { name: 'Exit full screen' }));
     expect(body).toHaveAttribute('data-fullscreen', 'false');
+  });
+});
+
+describe('the chart on a phone', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    // a phone is 390 px wide: the query of the phone layout matches, the ones for wider screens do not
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query.includes('max-width: 47.99em'),
+          media: query,
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as unknown as MediaQueryList,
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  const chartFold = () =>
+    within(screen.getByTestId('chart-section')).getByRole('button', { name: 'Chart' });
+
+  it('is the first section of the page and is open when the page opens', async () => {
+    await start('two-open');
+    const chart = screen.getByTestId('chart-section');
+    const signals = screen.getByTestId('open-signals');
+    // the chart comes before the open signals in the page, so it is the first thing under the status bar
+    expect(chart.compareDocumentPosition(signals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(chartFold()).toHaveAttribute('aria-expanded', 'true');
+    expect(await within(chart).findByTestId('chart-panel')).toBeInTheDocument();
+  });
+
+  it('folds away when the owner taps its title, and stays folded when the page is opened again', async () => {
+    const user = userEvent.setup();
+    await start('two-open');
+    await screen.findByTestId('chart-panel');
+    await user.click(chartFold());
+    expect(chartFold()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('chart-panel')).toBeNull();
+    expect(window.localStorage.getItem('vmgs.chart.phone.fold.v1')).toBe('folded');
+
+    cleanup();
+    await start('two-open');
+    expect(chartFold()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('chart-panel')).toBeNull();
+
+    await user.click(chartFold());
+    expect(await screen.findByTestId('chart-panel')).toBeInTheDocument();
+    expect(window.localStorage.getItem('vmgs.chart.phone.fold.v1')).toBe('open');
   });
 });
 
