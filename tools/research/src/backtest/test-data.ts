@@ -14,13 +14,13 @@ export const SPREAD = 0.12;
 
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
-/** A rising market with waves that pull back to the short averages: the pullback strategy finds setups in it. */
+/** A rising market with waves that pull back to the short averages: the pullback strategy finds setups in it. The waves last four hours, so the 15m trend stays with the climb. */
 export function wavyBars(from = FROM, minutes = 4_300): BidBar[] {
   const next = random(2);
   const out: BidBar[] = [];
   let previous = 1800;
   for (let i = 0; i < minutes; i += 1) {
-    const target = 1800 + 0.03 * i + 8 * Math.sin((2 * Math.PI * i) / 480) + (next() - 0.5) * 0.6;
+    const target = 1800 + 0.05 * i + 8 * Math.sin((2 * Math.PI * i) / 240) + (next() - 0.5) * 0.6;
     const o = previous;
     const c = round3(target);
     out.push({

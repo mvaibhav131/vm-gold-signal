@@ -9,6 +9,7 @@ import { groupState, qualityGrade } from '../quality';
 import {
   executionComponents,
   executionStrength,
+  fastTrendComponents,
   rewardComponents,
   rewardStrength,
   sessionMacroComponents,
@@ -29,13 +30,16 @@ import { roundTo } from '../trade/round';
 export type QualityStrengths = Readonly<Record<QualityGroup, number | null>>;
 export type QualityWeights = Readonly<Record<QualityGroup, number>>;
 
-/** The parts of every group that have data, each with its own strength (the group is their mean). */
+/** The parts of every group that have data, each with its own strength (a group is their mean; the trend is the mean of its two clocks). */
 export function qualityComponents(
   side: Side,
   inputs: QualityInputs,
 ): Readonly<Record<QualityGroup, readonly ScoreComponent[]>> {
   return {
-    trend: trendComponents(side, inputs.trend),
+    trend: [
+      ...trendComponents(side, inputs.trend),
+      ...fastTrendComponents(side, inputs.trend.fast ?? null),
+    ],
     structure: structureComponents(side, inputs.structure),
     trigger: triggerComponents(side, inputs.trigger),
     volatility: volatilityComponents(inputs.volatility),

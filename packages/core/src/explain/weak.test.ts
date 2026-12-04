@@ -51,6 +51,16 @@ describe('each component of the score has its words when it is below the OK line
     ],
     ['supertrend', trend({ supertrend: 'DOWN' }), 'the 1h Supertrend is against the trade'],
     [
+      'fastEmaOrder',
+      trend({ fast: { ema20: 4010, ema50: 4020, supertrend: 'UP' } }),
+      'the 15m EMA 20 and 50 are not in the order of the trade',
+    ],
+    [
+      'fastSupertrend',
+      trend({ fast: { ema20: 4020, ema50: 4010, supertrend: 'DOWN' } }),
+      'the 15m Supertrend is against the trade',
+    ],
+    [
       'alignment',
       structure({ state15m: 'DOWN', state5m: 'DOWN' }),
       '15m and 5m structure do not agree with the trade (down / down)',

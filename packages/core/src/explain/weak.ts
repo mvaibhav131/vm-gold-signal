@@ -31,6 +31,10 @@ function weakText(key: ComponentKey, side: Side, inputs: QualityInputs): string 
     }
     case 'supertrend':
       return 'the 1h Supertrend is against the trade';
+    case 'fastEmaOrder':
+      return 'the 15m EMA 20 and 50 are not in the order of the trade';
+    case 'fastSupertrend':
+      return 'the 15m Supertrend is against the trade';
     case 'alignment':
       return `15m and 5m structure do not agree with the trade (${chartStateText(structure.state15m)} / ${chartStateText(structure.state5m)})`;
     case 'breakEvent':

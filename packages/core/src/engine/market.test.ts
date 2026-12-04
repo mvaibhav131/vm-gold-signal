@@ -213,12 +213,13 @@ describe('MarketTracker: the view of the market', () => {
     }
     expect(market.view()?.spreadPercentile(0.2)).toBeNull();
     market.push('5m', one(4020, T0 + 29 * FIVE));
-    expect(market.view()?.spreadPercentile(0.2)).toBe(100);
+    // every spread is 0.2: a spread equal to all of them is in the middle, not at the top
+    expect(market.view()?.spreadPercentile(0.2)).toBe(50);
     expect(market.view()?.spreadPercentile(0.19)).toBe(0);
     expect(market.view()?.spreadPercentile(0.21)).toBe(100);
   });
 
-  it('ranks against a mix: the share of spreads at or below it', () => {
+  it('ranks against a mix: the share of spreads below it, and half of those equal to it', () => {
     const market = new MarketTracker();
     const candles = engine(
       fromCloses(
@@ -236,9 +237,10 @@ describe('MarketTracker: the view of the market', () => {
     ).map((candle, i) => ({ ...candle, spread: i < 10 ? 0.1 : i < 30 ? 0.2 : 0.4 }));
     for (const candle of candles) market.push('5m', candle);
     const view = market.view();
-    expect(view?.spreadPercentile(0.1)).toBe(25);
-    expect(view?.spreadPercentile(0.2)).toBe(75);
-    expect(view?.spreadPercentile(0.4)).toBe(100);
+    expect(view?.spreadPercentile(0.1)).toBe(12.5);
+    expect(view?.spreadPercentile(0.2)).toBe(50);
+    expect(view?.spreadPercentile(0.4)).toBe(87.5);
+    expect(view?.spreadPercentile(0.5)).toBe(100);
     expect(view?.spreadPercentile(0.05)).toBe(0);
   });
 
@@ -254,7 +256,7 @@ describe('MarketTracker: the view of the market', () => {
     candles.forEach((candle, i) => {
       market.push('5m', i % 2 === 0 ? { ...candle, spread: null } : candle);
     });
-    expect(market.view()?.spreadPercentile(0.2)).toBe(100);
+    expect(market.view()?.spreadPercentile(0.2)).toBe(50);
   });
 
   it('has the median of the previous 288 spreads as the baseline, the newest candle left out', () => {
@@ -466,6 +468,30 @@ describe('MarketTracker: the view of the market', () => {
     expect(view?.state5).toBe('UP');
     expect(view?.atr15).toBeGreaterThan(0);
     expect(view?.atr5).toBeGreaterThan(0);
+  });
+
+  it('has the 15m trend beside the 1h one: a fall of the 15m turns it while the 1h still climbs', () => {
+    const market = new MarketTracker();
+    for (const candle of engine(hourlyUp(260))) market.push('1h', candle);
+    const steps = [
+      ...Array.from({ length: 100 }, () => 1),
+      ...Array.from({ length: 60 }, () => -2),
+    ];
+    for (const candle of engine(fromCloses(walk(4000, steps), QUARTER_MS, wickOf))) {
+      market.push('15m', candle);
+    }
+    market.push('5m', one(4000));
+    const trend = market.view()?.trend;
+    expect(trend?.supertrend).toBe('UP');
+    expect(trend?.ema20 ?? 0).toBeGreaterThan(trend?.ema50 ?? 1e9);
+    expect(trend?.fast?.supertrend).toBe('DOWN');
+    expect(trend?.fast?.ema20 ?? 1e9).toBeLessThan(trend?.fast?.ema50 ?? 0);
+  });
+
+  it('has no 15m trend before the first 15m candle', () => {
+    const market = new MarketTracker();
+    market.push('5m', one(4000));
+    expect(market.view()?.trend.fast).toEqual({ ema20: null, ema50: null, supertrend: null });
   });
 
   it('has no slope of the EMA 50 before four values of it exist', () => {

@@ -525,7 +525,7 @@ Grouped, not a count of indicators. Each group returns a state and a strength in
 
 | Group | Weight | Inputs |
 |---|---|---|
-| Trend | 0.22 | 1h EMA order and slope, ADX, Supertrend agreement |
+| Trend | 0.22 | 1h and 15m EMA order, slope, ADX, Supertrend agreement (two clocks, half each) |
 | Structure | 0.22 | 15m/5m structure alignment, BOS/CHoCH, sweep quality, trendline and zone confluence, pattern quality |
 | Trigger and momentum | 0.14 | trigger candle quality, RSI reset, MACD histogram |
 | Volatility | 0.10 | ATR percentile in the preferred band, squeeze state |
@@ -537,6 +537,8 @@ Group states: `STRONG` (>= 0.75), `OK` (0.5-0.75), `WEAK` (0.25-0.5), `FAIL` (< 
 
 Grades: 65-74 Moderate, 75-89 Strong, 90+ Very strong. The score is a setup-quality measure, not a probability.
 
+**Trend on two clocks (4 December 2026).** The first live days showed the cost of a trend group that reads the 1h alone: on 4 December gold fell from 3754 to 3631 in about six hours, and the first SELL signal came at 05:00 UTC, four hours into the fall, because the 1h EMAs, ADX and Supertrend only turn after the move has run; until then the trend of a SELL scored about 0 and the setups that the strategies did find (heikin_sar, donchian_breakout, band_reversion) stayed under 65. The group now also reads the 15m EMA 20 over 50 and the 15m Supertrend, half of the group each. A stored-candle replay of 27 November to 4 December 2026 (the engine fed the candles in order, each 5m close decided on the next open) gave 62 signals (50 BUY, 12 SELL) before and 97 (67 BUY, 30 SELL) after; the first SELL after the top of 3754 moved from 05:00 UTC to 01:15 UTC. That replay counts setups, not results: it says nothing about whether the new signals win. The research reports before this date were made with the 1h-only trend.
+
 ### 8.1 Quality score, details (B20)
 
 Code: `packages/core/src/scoring` (`ramp`, `band`, `meanOf`, the seven group functions, `qualityStrengths`, `scoreQuality`) and `qualityWeightsOf` in `packages/config`. The weights and the group states above are fixed. **The formulas that turn the facts of a setup into a strength are hypotheses of this phase**, like the thresholds of the strategies: they are not tuned by feeling but on training data in B27/B28, and a change is a new strategy version.
@@ -545,7 +547,7 @@ Code: `packages/core/src/scoring` (`ramp`, `band`, `meanOf`, the seven group fun
 
 | Group | Components (each 0 to 1) |
 |---|---|
-| Trend | EMA order: each of the pairs 20/50 and 50/200 in the order of the trade gives 0.5. Slope of the 1h EMA 50 over 3 hours in ATR(1h), signed to the trade: ramp 0 to 0.5. ADX(1h): ramp 15 to 35, and 0 when the DI points the other way. Supertrend: 1 with the trade, 0 against |
+| Trend | Two clocks, each counting half. **1h:** EMA order (each of the pairs 20/50 and 50/200 in the order of the trade gives 0.5), slope of the 1h EMA 50 over 3 hours in ATR(1h) signed to the trade (ramp 0 to 0.5), ADX(1h) (ramp 15 to 35, and 0 when the DI points the other way), Supertrend (1 with the trade, 0 against); the mean of these. **15m (fast):** the EMA 20 over (under) the EMA 50 and the 15m Supertrend, 1 with the trade and 0 against; the mean of these. The group is the mean of the two clocks; with no 15m data it is the 1h alone |
 | Structure | 15m and 5m state (1 with the trade, 0.5 range, 0 against; the mean of the two). Newest BOS/CHoCH: with 1, none 0.5, against 0. Sweep (strategy B only): the mean of the depth, ramp 0.1 to 0.6 ATR, and the wick, ramp 50 to 80 percent. Confluence of trendlines and zones: ramp 0 to 2. Pattern (strategy E only): measured move in R, ramp 1.5 to 3 |
 | Trigger and momentum | Range of the trigger candle in ATR(5m): ramp 0.6 to 1.6. Close location towards the trade: ramp 0.5 to 0.9 (a SELL uses 1 minus the location). RSI reset away from the pullback extreme: ramp 5 to 20 points. MACD histogram candles in a row in the direction of the trade: ramp 0 to 3 |
 | Volatility | ATR percentile: band 10, 30, 70, 90. Squeeze: just released 1, none 0.7, still on 0.3 |
@@ -665,7 +667,7 @@ Code: `packages/core/src/engine` (pure: `DecisionEngine`, `MarketTracker`, `merg
 - Confluence counts the 15m support (BUY) or resistance (SELL) trendline within 0.5 x ATR(15m) of the entry, plus the zones of the matching role around the entry.
 - Level room is the distance to the nearest level ahead (liquidity levels, zones with 3 touches or more, round numbers of 50 and 100) over the TP1 distance.
 - The RSI extreme is the lowest (BUY) or highest (SELL) of the last 12 values; the MACD run is the signed count of consecutive histogram changes.
-- The spread percentile is the share of the last 288 spreads of 5m candles at or below the spread of the quote (it needs 30 or more candles, otherwise it is unknown).
+- The spread percentile is the rank of the spread of the quote among the last 288 spreads of 5m candles: the share of them below it plus half the share equal to it (it needs 30 or more candles, otherwise it is unknown). A feed with a fixed spread is therefore at the 50th percentile; it used to count equal spreads as "at or below" and sat at the 100th, which zeroed the spread part of the Execution group for good.
 - Prices in the draft and in the chart objects are rounded to 3 decimals (`roundPrice`), as `signalDraftSchema` demands.
 
 **The worker loop.**
@@ -901,7 +903,7 @@ The examples of this section are illustrative. **The exact layout is fixed by th
 Code: `packages/core/src/explain` (`buildExplanation`, `groupFacts`, `setupFacts`, `weakItems`, `warningsOf`) and `packages/core/src/messages` (`renderSignalNew`, `renderSignalTp1`, `renderSignalClosed`, `renderSignalCancelled`, `renderFinalReview`, the Web Push builders, `WORDS`, `escapeHtml`, `fitMessage`). Everything is pure: no I/O, no clock (the display zone is an argument). The stored explanation has the shape of `explanationSchema` of the contracts; a contract test parses what the builder makes and passes the parsed JSON back into the formatters, so the two cannot drift.
 
 **The explanation.** It is built from the same facts that were scored (`QualityInputs`), so the "why" cannot say something the score did not see.
-- *Groups.* One entry per group, in the order of section 8, with the state of the score and the real numbers: trend (EMA order such as `20>50>200` as the chart shows it, EMA 50 slope, ADX with +DI and -DI, Supertrend), structure (15m and 5m state, latest break, sweep, confluence, measured move), trigger (candle size and where it closed, RSI move, MACD run), volatility (ATR, percentile, squeeze), execution (spread, percentile, stop in ATR), session and macro (session, time to the next high-impact event), reward (TP1 in ATR, room to the next level). A group without data has no facts and state `NA`.
+- *Groups.* One entry per group, in the order of section 8, with the state of the score and the real numbers: trend (EMA order such as `20>50>200` as the chart shows it, EMA 50 slope, ADX with +DI and -DI, Supertrend, and the 15m EMA 20/50 order and Supertrend), structure (15m and 5m state, latest break, sweep, confluence, measured move), trigger (candle size and where it closed, RSI move, MACD run), volatility (ATR, percentile, squeeze), execution (spread, percentile, stop in ATR), session and macro (session, time to the next high-impact event), reward (TP1 in ATR, room to the next level). A group without data has no facts and state `NA`.
 - *Strategy lines.* Each strategy adds its own numbers to the structure and the trigger group, in real prices (a SELL is never mirrored): A the pullback leg, zone and swing level; B the swept level, both CHoCH and the divergence; C the breakout, the squeeze and the retest; D the line, its touches, the break and the retest; E the pattern, boundary, target and break.
 - *Weak points.* The components of the score (`ScoreComponent`, the parts a group is the mean of) that are below the "OK" line of 0.5, weakest first, at most 5, each in words with its number (`the spread is wide (95th percentile)`). Equal ones keep the order of the score. What is not known is never called weak.
 - *Warnings.* One sentence for every advisory flag that is on, from its numbers (`News window: CPI m/m in 22 min`); the event name and the public numbers of open signals come from a context argument, because the flags only carry ids. The sentences stay in English in both languages (they are stored once).

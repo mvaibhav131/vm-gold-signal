@@ -65,6 +65,15 @@ function trendFacts(inputs: QualityInputs): ExplanationFact[] {
   if (t.supertrend !== null) {
     facts.push({ label: 'Supertrend 1h', value: t.supertrend === 'UP' ? 'up' : 'down' });
   }
+  const fast = t.fast ?? null;
+  if (fast !== null) {
+    if (fast.ema20 !== null && fast.ema50 !== null) {
+      facts.push({ label: '15m EMA 20/50', value: fast.ema20 > fast.ema50 ? '20>50' : '20<50' });
+    }
+    if (fast.supertrend !== null) {
+      facts.push({ label: 'Supertrend 15m', value: fast.supertrend === 'UP' ? 'up' : 'down' });
+    }
+  }
   return facts;
 }
 

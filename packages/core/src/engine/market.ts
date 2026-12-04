@@ -99,6 +99,9 @@ export class MarketTracker {
   private readonly adx1h = new Adx();
   private readonly supertrend1h = new Supertrend();
   private readonly atr1h = new Atr();
+  private readonly ema20Fast = new Ema(20);
+  private readonly ema50Fast = new Ema(50);
+  private readonly supertrendFast = new Supertrend();
   private readonly ema50History: number[] = [];
   private readonly rsi5 = new Rsi();
   private readonly macd5 = new Macd();
@@ -183,6 +186,9 @@ export class MarketTracker {
   }
 
   private pushQuarter(candle: EngineCandle): void {
+    this.ema20Fast.update(candle.c);
+    this.ema50Fast.update(candle.c);
+    this.supertrendFast.update(candle);
     this.logBreaks('15m', candle, this.structure15.update(candle).breaks);
     this.lines15.update(candle, this.structure15);
     this.regime.update('15m', candle);
@@ -284,6 +290,11 @@ export class MarketTracker {
         plusDI: adx?.plusDI ?? null,
         minusDI: adx?.minusDI ?? null,
         supertrend: supertrend?.direction ?? null,
+        fast: {
+          ema20: this.ema20Fast.value,
+          ema50: this.ema50Fast.value,
+          supertrend: this.supertrendFast.value?.direction ?? null,
+        },
       },
       state15: this.structure15.state,
       state5: this.structure5.state,
@@ -299,10 +310,13 @@ export class MarketTracker {
       liquidity: this.book.levels,
       support15: lines.support,
       resistance15: lines.resistance,
-      spreadPercentile: (spread: number) =>
-        spreads.length < MIN_SPREADS
-          ? null
-          : (100 * spreads.filter((value) => value <= spread).length) / spreads.length,
+      spreadPercentile: (spread: number) => {
+        if (spreads.length < MIN_SPREADS) return null;
+        // a spread equal to others sits in the middle of them: a feed with a fixed spread is at the 50th percentile, not the 100th
+        let ranked = 0;
+        for (const value of spreads) ranked += value < spread ? 1 : value === spread ? 0.5 : 0;
+        return (100 * ranked) / spreads.length;
+      },
       zones: () => this.zonesNow(atr15),
       fiveOpenTimes: [...this.fiveOpenTimes],
     };

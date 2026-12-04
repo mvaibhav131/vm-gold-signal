@@ -3,6 +3,13 @@ import { band, meanOf, ramp } from './ramps';
 
 export type ChartState = 'UP' | 'DOWN' | 'RANGE';
 
+/** The 15m trend, the fast clock beside the 1h one: the 15m EMA 20 and 50 and the 15m Supertrend. `null` is data that is not available. */
+export interface QualityFastTrendFacts {
+  readonly ema20: number | null;
+  readonly ema50: number | null;
+  readonly supertrend: 'UP' | 'DOWN' | null;
+}
+
 /** The 1h trend. EMAs are the 1h EMA 20, 50 and 200; ADX, DI and the Supertrend are the 1h ones. `null` is data that is not available. */
 export interface QualityTrendFacts {
   readonly ema20: number | null;
@@ -14,6 +21,8 @@ export interface QualityTrendFacts {
   readonly plusDI: number | null;
   readonly minusDI: number | null;
   readonly supertrend: 'UP' | 'DOWN' | null;
+  /** The 15m trend. Absent or null: the trend rests on the 1h alone. */
+  readonly fast?: QualityFastTrendFacts | null;
 }
 
 export interface QualityStructureFacts {
@@ -82,6 +91,8 @@ export const COMPONENT_KEYS = [
   'emaSlope',
   'adx',
   'supertrend',
+  'fastEmaOrder',
+  'fastSupertrend',
   'alignment',
   'breakEvent',
   'sweep',
@@ -132,9 +143,17 @@ function alignment(state: ChartState | null, side: Side): number | null {
  * the order of the trade counts half), the slope of the EMA 50 (0 when flat, 1 from 0.5 ATR(1h) in
  * 3 hours), ADX(1h) (0 at 15, 1 at 35, and 0 when the DI points the other way) and the Supertrend
  * (1 with the trade, 0 against it).
+ *
+ * The 1h trend turns hours after the market does: the EMAs and the Supertrend of the 1h only flip once
+ * the move has run, so a reversal would score about nothing here until then. The 15m trend (the EMA
+ * 20 over 50 and the Supertrend) is the fast clock: the group is the mean of the two clocks, each
+ * counting half, and rests on the 1h alone when the 15m is not available.
  */
 export function trendStrength(side: Side, facts: QualityTrendFacts): number | null {
-  return strengthOf(trendComponents(side, facts));
+  return meanOf([
+    strengthOf(trendComponents(side, facts)),
+    strengthOf(fastTrendComponents(side, facts.fast ?? null)),
+  ]);
 }
 
 export function trendComponents(side: Side, facts: QualityTrendFacts): ScoreComponent[] {
@@ -154,6 +173,21 @@ export function trendComponents(side: Side, facts: QualityTrendFacts): ScoreComp
     ['emaSlope', slope],
     ['adx', adx],
     ['supertrend', supertrend],
+  ]);
+}
+
+/** The parts of the fast clock: the 15m EMA 20 over (under) the EMA 50, and the 15m Supertrend, 1 with the trade and 0 against it. */
+export function fastTrendComponents(
+  side: Side,
+  facts: QualityFastTrendFacts | null,
+): ScoreComponent[] {
+  if (facts === null) return [];
+  const { ema20, ema50 } = facts;
+  const order = ema20 === null || ema50 === null ? null : sign(side) * (ema20 - ema50) > 0 ? 1 : 0;
+  const supertrend = facts.supertrend === null ? null : facts.supertrend === ahead(side) ? 1 : 0;
+  return present([
+    ['fastEmaOrder', order],
+    ['fastSupertrend', supertrend],
   ]);
 }
 

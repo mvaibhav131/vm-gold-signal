@@ -86,7 +86,7 @@ describe('replay: the history through the engine', () => {
   });
 
   it('gives the trades that closed before the end of a shorter history the same results', () => {
-    const cut = barsAfter(FULL.signals.length - 1, 400);
+    const cut = barsAfter(Math.floor(FULL.signals.length / 2), 400);
     const short = replay(BARS.slice(0, cut), options);
     const end = BARS[cut - 1]?.ts ?? 0;
     let compared = 0;

@@ -11,6 +11,7 @@ import {
   triggerStrength,
   volatilityStrength,
   type ChartState,
+  type QualityFastTrendFacts,
   type QualityRewardFacts,
   type QualitySessionMacroFacts,
   type QualityStructureFacts,
@@ -122,6 +123,74 @@ describe('trend', () => {
 
   it('a BUY chart is not a SELL setup', () => {
     near(trendStrength('SELL', perfect), 0);
+  });
+
+  describe('the fast clock (15m)', () => {
+    const slowDown: QualityTrendFacts = {
+      ...perfect,
+      ema20: 4000,
+      ema50: 4010,
+      ema200: 4020,
+      ema50SlopeAtr: -0.5,
+      adx: 35,
+      plusDI: 10,
+      minusDI: 30,
+      supertrend: 'DOWN',
+    };
+    const fastUp: QualityFastTrendFacts = { ema20: 4020, ema50: 4010, supertrend: 'UP' };
+    const fastDown: QualityFastTrendFacts = { ema20: 4000, ema50: 4010, supertrend: 'DOWN' };
+
+    it('rests on the 1h alone when there is no 15m', () => {
+      near(trendStrength('BUY', { ...perfect, fast: null }), 1);
+      near(trendStrength('BUY', perfect), 1);
+      near(
+        trendStrength('BUY', { ...perfect, fast: { ema20: null, ema50: null, supertrend: null } }),
+        1,
+      );
+    });
+
+    it('counts half for the 1h and half for the 15m', () => {
+      near(trendStrength('BUY', { ...perfect, fast: fastUp }), 1);
+      near(trendStrength('BUY', { ...perfect, fast: fastDown }), 0.5);
+      near(trendStrength('BUY', { ...perfect, fast: { ...fastUp, supertrend: 'DOWN' } }), 0.75);
+      near(trendStrength('BUY', { ...perfect, fast: { ...fastUp, ema20: 4005 } }), 0.75);
+    });
+
+    it('lets a turn of the 15m count while the 1h still points the other way', () => {
+      // the market has turned down: the 1h EMAs and Supertrend still say up, the 15m says down
+      near(trendStrength('SELL', { ...perfect, fast: fastDown }), 0.5);
+      near(trendStrength('SELL', perfect), 0);
+      // and once both agree it is as strong as before
+      near(trendStrength('SELL', { ...slowDown, fast: fastDown }), 1);
+    });
+
+    it('is not a way into a trade against both clocks', () => {
+      near(trendStrength('SELL', { ...perfect, fast: fastUp }), 0);
+    });
+
+    it('a SELL is the BUY seen upside down', () => {
+      const upsideDown: QualityTrendFacts = {
+        ema20: 3980,
+        ema50: 3985,
+        ema200: 4000,
+        ema50SlopeAtr: -0.5,
+        adx: 35,
+        plusDI: 10,
+        minusDI: 30,
+        supertrend: 'DOWN',
+      };
+      const mirror = (fast: QualityFastTrendFacts): QualityFastTrendFacts => ({
+        ema20: 8000 - (fast.ema20 ?? 0),
+        ema50: 8000 - (fast.ema50 ?? 0),
+        supertrend: fast.supertrend === 'UP' ? 'DOWN' : 'UP',
+      });
+      const mixed: QualityFastTrendFacts = { ...fastUp, supertrend: 'DOWN' };
+      for (const fast of [fastUp, fastDown, mixed]) {
+        expect(trendStrength('SELL', { ...upsideDown, fast: mirror(fast) })).toBe(
+          trendStrength('BUY', { ...perfect, fast }),
+        );
+      }
+    });
   });
 });
 
