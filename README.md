@@ -105,7 +105,7 @@ pnpm e2e:stack      # U5c: a read-only look in a browser at a stack that is runn
 pnpm web:budget     # after a build: the initial route must stay under 400 KB gzip
 ```
 
-## Layout
+## Layouts
 
 ```text
 apps/       web (React + Mantine; mock data in the preview, the live client of U5 for a build with VITE_DATA_SOURCE=live), api and worker
