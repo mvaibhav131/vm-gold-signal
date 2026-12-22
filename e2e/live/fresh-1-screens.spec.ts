@@ -12,15 +12,10 @@ const STRATEGY_KEYS = [
   'trendline_retest',
   'pattern_breakout',
   'confluence',
-  'level_reaction',
   'trend_momentum',
   'band_reversion',
   'session_breakout',
-  'donchian_breakout',
   'ichimoku_cloud',
-  'heikin_sar',
-  'fib_pullback',
-  'rsi_divergence',
 ] as const;
 
 test('every screen of a stack that has just been set up says what is missing, with no error', async ({

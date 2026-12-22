@@ -14,8 +14,15 @@ describe('domain vocabularies', () => {
     expect(domain.STRATEGY_KEYS).toHaveLength(16);
   });
 
-  it('retires the hourly paper strategy: its key stays (old signals read), but it is not active', () => {
-    expect(domain.RETIRED_STRATEGY_KEYS).toEqual(['hourly_trend']);
+  it('retires the strategies that showed no edge: their keys stay (old signals read), but they are not active', () => {
+    expect(domain.RETIRED_STRATEGY_KEYS).toEqual([
+      'hourly_trend',
+      'level_reaction',
+      'donchian_breakout',
+      'heikin_sar',
+      'fib_pullback',
+      'rsi_divergence',
+    ]);
     expect(domain.ACTIVE_STRATEGY_KEYS).toEqual([
       'trend_pullback',
       'sweep_reversal',
@@ -23,18 +30,15 @@ describe('domain vocabularies', () => {
       'trendline_retest',
       'pattern_breakout',
       'confluence',
-      'level_reaction',
       'trend_momentum',
       'band_reversion',
       'session_breakout',
-      'donchian_breakout',
       'ichimoku_cloud',
-      'heikin_sar',
-      'fib_pullback',
-      'rsi_divergence',
     ]);
     expect(domain.isRetiredStrategy('hourly_trend')).toBe(true);
+    expect(domain.isRetiredStrategy('heikin_sar')).toBe(true);
     expect(domain.isRetiredStrategy('trend_pullback')).toBe(false);
+    expect(domain.isRetiredStrategy('confluence')).toBe(false);
     for (const key of domain.RETIRED_STRATEGY_KEYS) expect(domain.STRATEGY_KEYS).toContain(key);
   });
 
@@ -44,6 +48,11 @@ describe('domain vocabularies', () => {
       'trendline_retest',
       'pattern_breakout',
       'hourly_trend',
+      'level_reaction',
+      'donchian_breakout',
+      'heikin_sar',
+      'fib_pullback',
+      'rsi_divergence',
     ]);
   });
 

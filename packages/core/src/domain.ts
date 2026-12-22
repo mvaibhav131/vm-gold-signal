@@ -68,8 +68,18 @@ export type StrategyKey = (typeof STRATEGY_KEYS)[number];
  * Strategies that no longer run. Their signals stay in the database for ever (a signal is never deleted), so the key stays in
  * `STRATEGY_KEYS` and old rows still read; but the worker does not run them, and the lists of strategies leave them out.
  * `hourly_trend` was a half-hourly paper strategy used to test the whole chain: it showed no edge.
+ * Five paper strategies of December 2026 were retired on 22 December, after the first live review (docs/02 section 7.10): their
+ * expectancy over the 3 training years (2022 to 2024, 16,348 signals of the 14 strategies) is below zero with the 95 percent
+ * interval entirely below it, and their live results are not above zero either.
  */
-export const RETIRED_STRATEGY_KEYS: readonly StrategyKey[] = ['hourly_trend'];
+export const RETIRED_STRATEGY_KEYS: readonly StrategyKey[] = [
+  'hourly_trend',
+  'level_reaction',
+  'donchian_breakout',
+  'heikin_sar',
+  'fib_pullback',
+  'rsi_divergence',
+];
 
 /** The strategies that run now: every key that is not retired, in the order of `STRATEGY_KEYS`. */
 export const ACTIVE_STRATEGY_KEYS: readonly StrategyKey[] = STRATEGY_KEYS.filter(

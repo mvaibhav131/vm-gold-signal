@@ -36,15 +36,10 @@ describe('the default settings', () => {
       'sweep_reversal',
       'squeeze_retest',
       'confluence',
-      'level_reaction',
       'trend_momentum',
       'band_reversion',
       'session_breakout',
-      'donchian_breakout',
       'ichimoku_cloud',
-      'heikin_sar',
-      'fib_pullback',
-      'rsi_divergence',
     ]);
     expect(Object.values(settings.advisoryGates)).toEqual(['warn', 'warn', 'warn', 'warn']);
     expect(settings.alerts.telegram.enabled).toBe(true);

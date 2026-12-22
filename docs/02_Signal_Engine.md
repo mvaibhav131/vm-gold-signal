@@ -280,7 +280,7 @@ Accepted regimes: all (the nine votes include the trend and the ADX, so the regi
 - Quality weights (the bands of the execution and reward groups are made for stops of 0.8 to 2 ATR): trend 0.30, trigger 0.20, session and macro 0.21, volatility 0.15, structure 0.10, execution and reward 0.02 each.
 
 ### Alert policy by strategy status
-Every signal is always recorded and tracked. Whether it is also sent to Telegram is a per-strategy alert switch (Settings, `strategyAlerts`). Defaults: ON for every active strategy (A, B, C, G and the paper strategies H to P; the messages carry the `FORWARD-TEST` label until a strategy is `VALIDATED`), except D and E, which stay OFF until their first backtest report (B28) is reviewed (`SHADOW_STRATEGY_KEYS` in `packages/core/src/domain.ts`); the retired F has none. The owner can switch any strategy on or off at any time. A strategy whose alerts are off still runs in shadow mode, so its evidence builds up without notifications. A strategy that is added after the settings were stored takes its default switch (`settingsWithDefaults` of `packages/config`).
+Every signal is always recorded and tracked. Whether it is also sent to Telegram is a per-strategy alert switch (Settings, `strategyAlerts`). Defaults: ON for every active strategy (A, B, C, G and the paper strategies I, J, K, M; the messages carry the `FORWARD-TEST` label until a strategy is `VALIDATED`), except D and E, which stay OFF until their first backtest report (B28) is reviewed (`SHADOW_STRATEGY_KEYS` in `packages/core/src/domain.ts`); the retired strategies (F, and H, L, N, O, P since 22 December 2026, section 7.10) have none. The owner can switch any strategy on or off at any time. A strategy whose alerts are off still runs in shadow mode, so its evidence builds up without notifications. A strategy that is added after the settings were stored takes its default switch (`settingsWithDefaults` of `packages/config`).
 
 ### 7.1 Strategy A, details (B15)
 
@@ -515,9 +515,47 @@ No strategy has a positive expectancy; L, O and P are clearly negative, M and N 
 
 Together: 43 and 31 signals on the hot trending days of 19 and 20 November, 12 on 23 November, 17 on 1 December, 9 on 2 December, and 8 on the half day of 3 December. So the expectation is **about 9 to 17 signals on an ordinary day, 30 or more on a hot trending day, fewer on a quiet one** (it follows the market, not a number), and with 4 messages a signal that is 40 to 70 Telegram messages on an ordinary day, and more on a hot one. N gives a third of them. The levers, none used: the switch of each strategy in Settings, `alerts.telegram.minGrade` Strong (75, keeps the better ones), and the slot or the streak of N.
 
-**Statistics.** Sixteen strategies exist (fifteen run), and the signals are in the same direction at the same time most of the time, so they are not independent: 20 signals in an hour are one bet 20 times. The multiple-comparison cost (section 15) counts all of them. None is promoted on a forward sample of a few weeks.
+**Statistics.** Sixteen strategies exist (ten run since 22 December 2026, section 7.10), and the signals are in the same direction at the same time most of the time, so they are not independent: 20 signals in an hour are one bet 20 times. The multiple-comparison cost (section 15) counts all of them. None is promoted on a forward sample of a few weeks.
 
 **To review in the research phases.** The quality weights of L to P (untuned; N, O, L and M lose 63 to 79 percent of their setups to the quality score, which was made for 5m pullbacks), the quality inputs (they are the generic ones, not the leg of O or the divergence of P), the 30-minute slots, whether P (0.1 a day, the worst result) should be retired, and the correlation between strategies.
+
+### 7.10 The first review of the live results (22 December 2026), and five strategies retired
+
+**What was counted.** Every signal from 17 November to 21 December: 373. 275 count in the statistics; 59 are `DATA_INVALID` (39 of them the retired F in the outages of 17 to 20 November), 36 `CANCELLED` (section 11.1: most of them were not a silent feed), 3 were still open. Of the 275: 184 time exits (138 of them above zero), 55 stops, 23 partial wins, 13 wins at TP2.
+
+**The headline number is wrong, and the reason is F.** The 275 average +0.12 R, but 113 of them are F, which ran only from 17 to 20 November, always SELL, while gold fell from 3876 to 3513: a short on a crash (+34.9 R, as much as the whole profit; its 30-minute decisions are also not independent). The strategies that run today, from 3 December: **162 counted signals, -2.0 R in all, -0.01 R each** (BUY -0.10 R on 79, SELL +0.08 R on 83, which is the drift of the days). The R by kind: stopped -1.03 R (54), time exit in loss -0.34 R (22), time exit in profit +0.63 R (48), partial win +0.49 R (23), win +1.5 R (13).
+
+| Strategy (live, 3 Dec to 21 Dec, counted) | n | R each | 95% interval |
+|---|---|---|---|
+| G confluence | 33 | +0.24 | -0.03 to +0.50 |
+| K trend_momentum | 7 | +0.21 | +0.05 to +0.36 |
+| N heikin_sar | 38 | -0.11 | -0.37 to +0.15 |
+| L donchian_breakout | 35 | -0.05 | -0.34 to +0.24 |
+| O fib_pullback | 25 | -0.05 | -0.46 to +0.36 |
+| M ichimoku_cloud | 11 | -0.33 | -0.85 to +0.19 |
+| H level_reaction | 6 | -1.00 | all six stopped, stops of 6 to 9 USD |
+| I band_reversion, J session_breakout, P rsi_divergence | 4, 2, 1 | | too few to say anything |
+
+Every interval contains zero except H's (six stops in six) and K's (seven signals, too few for an interval to mean anything): 162 signals over three weeks cannot separate a strategy that is a little good from one that is a little bad. What the quality score is worth: for these strategies the band 65 to 70 gave +0.11 R, 70 to 75 -0.10, 75 to 80 -0.25: it does not rank the setups. Where 2 or 3 strategies gave the same signal in the same minute and the same direction the result was worse (-0.22 R on 16 ideas, -0.31 R on 3), too few to use. Stops under 8 USD lost -0.54 R (21 signals, 15 stops), but about 45 slices of the data were looked at, so that is a hint, not a finding.
+
+**The three training years say more.** The same 14 strategies, default configs, the spread of 0.2 USD and scenario A, over 2022 to 2024 only (`through TRAIN`: no bar of 2025 or 2026 was read): **16,348 signals, -0.067 R each (95 percent interval -0.080 to -0.053), profit factor 0.84, 46 percent winners.** Every strategy is at or below zero:
+
+| Strategy (TRAIN 2022 to 2024) | n | R each | 95% interval |
+|---|---|---|---|
+| J session_breakout | 705 | -0.018 | -0.081 to +0.045 |
+| K trend_momentum | 812 | -0.032 | -0.089 to +0.025 |
+| M ichimoku_cloud | 1,047 | -0.040 | -0.097 to +0.018 |
+| G confluence | 4,508 | -0.049 | -0.072 to -0.025 |
+| N heikin_sar | 3,941 | -0.068 | -0.095 to -0.041 |
+| L donchian_breakout | 3,023 | -0.079 | -0.110 to -0.049 |
+| O fib_pullback | 1,601 | -0.101 | -0.150 to -0.052 |
+| I band_reversion | 237 | -0.121 | -0.248 to +0.007 |
+| H level_reaction | 363 | -0.149 | -0.252 to -0.046 |
+| P rsi_divergence | 73 | -0.331 | -0.527 to -0.135 |
+
+The size of the stop in ATR(5m) matters a little and never turns it positive: under 1.5 ATR -0.38 R (38), 1.5 to 2 -0.114 (2,710; the worst bucket in each of the three years), 2 to 2.5 -0.075, 2.5 to 3 -0.069, 3 to 3.5 -0.058, 3.5 and above -0.045 (4,934): a wider stop pays less of the cost per R. **Before spread and slippage the same signals average -0.003 R: they are coin flips, and the cost is the whole loss.** The cost is 0.25 USD a trade (the spread of 0.2 and 0.05 of slippage), which on the stops of those years (3 to 5 USD) is 0.064 R a trade; today the median stop is 14 USD and the same 0.25 USD is 0.021 R, so today the loss is smaller (the live -0.01 R), not a profit. The side, the session and the quality band show no pattern.
+
+**What was decided.** A strategy is retired when its training interval lies entirely below zero **and** its live result is not above zero: **H level_reaction, L donchian_breakout, N heikin_sar, O fib_pullback, P rsi_divergence** (`RETIRED_STRATEGY_KEYS`: the worker does not run them, the lists and the switches leave them out, their signals stay in the database for ever, and an open one is still followed to its end). Not retired, for what it is worth: G (training interval below zero, but +0.24 R live on 33), and I, J, K, M (the training interval contains zero). That is a judgement about evidence, not a finding that these work: every one of them is negative in the point estimate on the training years. **No strategy of this system has shown a positive edge. The signals are decision support for the owner's own judgement; nobody should trade money on them as they are.** More strategies of the same kind (indicators on 5m candles) add correlated signals and more comparisons, not edge: F, the study of 7.7 and the yield study already tried the rule families that are left.
 
 ## 8. Quality score
 
