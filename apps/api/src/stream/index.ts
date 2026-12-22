@@ -78,7 +78,12 @@ export function registerStream(app: FastifyInstance, setup: StreamSetup): Stream
     ...(setup.log === undefined ? {} : { log: setup.log }),
     ...(setup.intervals === undefined ? {} : { intervals: setup.intervals }),
   });
-  registerStreamRoutes(app, { hub });
+  registerStreamRoutes(app, {
+    hub,
+    onFirstListener: () => {
+      publisher.wake();
+    },
+  });
 
   if (setup.background !== false) {
     const listener = new SignalListener({

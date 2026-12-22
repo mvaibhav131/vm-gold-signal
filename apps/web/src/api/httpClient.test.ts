@@ -13,7 +13,11 @@ import {
   type FetchLike,
 } from './httpClient';
 
+/** The streams that a test left open: each puts a listener on the page, so they are all left at the end of every test. */
+const openStreams: (() => void)[] = [];
+
 afterEach(() => {
+  for (const leave of openStreams.splice(0)) leave();
   vi.useRealTimers();
 });
 
@@ -482,7 +486,9 @@ class FakeSource implements EventSourceLike {
   }
 }
 
-function stream(options: { onProtocolProblem?: (message: string) => void } = {}) {
+function stream(
+  options: { onProtocolProblem?: (message: string) => void; hiddenCloseMs?: number } = {},
+) {
   FakeSource.made.length = 0;
   const client = createHttpClient({
     eventSource: (url) => new FakeSource(url),
@@ -491,6 +497,7 @@ function stream(options: { onProtocolProblem?: (message: string) => void } = {})
   });
   const events: SseEvent[] = [];
   const stop = client.subscribe((event) => events.push(event));
+  openStreams.push(stop);
   const source = (index = 0): FakeSource => {
     const found = FakeSource.made[index];
     if (found === undefined) throw new Error(`no source ${String(index)}`);
@@ -629,10 +636,110 @@ describe('the stream', () => {
 
   it('has no EventSource to use in a browser that lacks it: an error, not a silent screen', () => {
     vi.stubGlobal('EventSource', undefined);
+    const added = vi.spyOn(document, 'addEventListener');
     try {
       expect(() => createHttpClient().subscribe(() => undefined)).toThrow('no EventSource');
+      // and it leaves no listener on the page behind
+      expect(added.mock.calls.filter(([type]) => type === 'visibilitychange')).toEqual([]);
     } finally {
+      added.mockRestore();
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('the stream while the page is out of sight', () => {
+  let state: DocumentVisibilityState = 'visible';
+  const see = (next: DocumentVisibilityState): void => {
+    state = next;
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  const rig = (options: { hiddenCloseMs?: number } = {}) => {
+    state = 'visible';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    vi.useFakeTimers();
+    return stream({ hiddenCloseMs: 5000, ...options });
+  };
+  afterEach(() => {
+    state = 'visible';
+    Reflect.deleteProperty(document, 'visibilityState');
+  });
+
+  it('keeps the stream when the page is hidden for a short time', () => {
+    const { source } = rig();
+    source().open();
+    see('hidden');
+    vi.advanceTimersByTime(4999);
+    expect(source().closed).toBe(false);
+    see('visible');
+    vi.advanceTimersByTime(60_000);
+    expect(source().closed).toBe(false);
+    expect(FakeSource.made).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('closes the stream after the time, so that nobody is served for nobody', () => {
+    const { source } = rig();
+    source().open();
+    see('hidden');
+    vi.advanceTimersByTime(5000);
+    expect(source().closed).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSource.made).toHaveLength(1); // and it does not come back by itself
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('opens the stream again when the page is seen, and tells the screens to reload', () => {
+    const { events, source } = rig();
+    source().open();
+    see('hidden');
+    vi.advanceTimersByTime(5000);
+    see('visible');
+    expect(FakeSource.made).toHaveLength(2);
+    expect(source(1).url).toBe('/api/v1/stream');
+    expect(events).toEqual([]);
+    source(1).open(); // a new source has no Last-Event-ID
+    expect(events).toEqual([{ event: 'resync', data: {} }]);
+    source(1).emit('quote', JSON.stringify(QUOTE));
+    expect(events).toHaveLength(2);
+  });
+
+  it('does not wait for a refused stream while the page is hidden, and starts afresh when seen', () => {
+    const { source } = rig();
+    source().refuse(); // a wait to try again is under way
+    see('hidden');
+    vi.advanceTimersByTime(5000);
+    expect(FakeSource.made).toHaveLength(2); // the first wait (1 s) ended before the page was put away
+    source(1).refuse();
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    vi.advanceTimersByTime(1);
+    see('visible');
+    see('hidden');
+    vi.advanceTimersByTime(5000);
+    expect(source(FakeSource.made.length - 1).closed).toBe(true);
+    const made = FakeSource.made.length;
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSource.made).toHaveLength(made);
+  });
+
+  it('starts its wait at once when the page was opened behind the others', () => {
+    state = 'hidden';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    vi.useFakeTimers();
+    const { source } = stream({ hiddenCloseMs: 5000 });
+    source().open();
+    vi.advanceTimersByTime(5000);
+    expect(source().closed).toBe(true);
+  });
+
+  it('takes its listener and its timer away when it is left', () => {
+    const { source, stop } = rig();
+    source().open();
+    see('hidden');
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
+    see('visible');
+    expect(FakeSource.made).toHaveLength(1); // a page that left does not open a stream again
+    expect(source().closed).toBe(true);
   });
 });

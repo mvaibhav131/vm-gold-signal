@@ -69,12 +69,19 @@ export interface HttpClientOptions {
   readonly eventSource?: EventSourceFactory;
   /** The waits before the stream is opened again after the server refused it (a browser does not do that by itself). */
   readonly streamRetryMs?: { readonly first: number; readonly max: number };
+  /**
+   * How long the page may be out of sight before its stream is closed (and opened again, with a resync, when it is
+   * seen again). Every stream makes the API look at the market every second, and on the free host every byte of
+   * that is bandwidth: a tab that nobody is looking at must not keep it running through the night.
+   */
+  readonly hiddenCloseMs?: number;
   /** Told about an event of the stream that does not match its contract (it is dropped, never shown). */
   readonly onProtocolProblem?: (message: string) => void;
 }
 
 const API = '/api/v1';
 const CLOSED = 2;
+const HIDDEN_CLOSE_MS = 2 * 60_000;
 
 /** Every event name of the stream; the test of this file checks the list against the schema of the contract. */
 export const STREAM_EVENT_NAMES = [
@@ -135,6 +142,16 @@ function defaultEventSource(): EventSourceFactory {
   };
 }
 
+/** The part of the page that the stream looks at: whether it is in sight. */
+interface PageLike {
+  readonly visibilityState: string;
+  addEventListener(type: 'visibilitychange', listener: () => void): void;
+  removeEventListener(type: 'visibilitychange', listener: () => void): void;
+}
+
+/** The page, when there is one (the API's own tests run this client under Node, which has none). */
+const pageOf = (): PageLike | undefined => (globalThis as { document?: PageLike }).document;
+
 /**
  * The client of the live API (phase U5): every screen talks to `ApiClient`, and this is the implementation that goes
  * to the server. Each answer is parsed with its schema of `packages/contracts`, so an answer that does not match is an
@@ -146,6 +163,7 @@ export function createHttpClient(options: HttpClientOptions = {}): ApiClient {
   const send = options.fetch ?? defaultFetch();
   const openSource = options.eventSource ?? defaultEventSource();
   const retry = options.streamRetryMs ?? { first: 1000, max: 30_000 };
+  const hiddenCloseMs = options.hiddenCloseMs ?? HIDDEN_CLOSE_MS;
 
   async function call(
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
@@ -217,6 +235,10 @@ export function createHttpClient(options: HttpClientOptions = {}): ApiClient {
     let failures = 0;
     // A source made again by this code (after a refusal) has no `Last-Event-ID`: its first `open` says `resync`.
     let remade = false;
+    // The stream is closed while the page is out of sight (see `hiddenCloseMs`).
+    let paused = false;
+    let pauseTimer: ReturnType<typeof setTimeout> | null = null;
+    const isHidden = (): boolean => pageOf()?.visibilityState === 'hidden';
 
     const deliver = (name: string, data: unknown): void => {
       if (stopped) return;
@@ -232,7 +254,7 @@ export function createHttpClient(options: HttpClientOptions = {}): ApiClient {
     };
 
     const open = (): void => {
-      if (stopped) return;
+      if (stopped || paused) return;
       const current = openSource(`${base}${API}/stream`);
       source = current;
       for (const name of STREAM_EVENT_NAMES) {
@@ -260,10 +282,43 @@ export function createHttpClient(options: HttpClientOptions = {}): ApiClient {
         }, wait);
       });
     };
+    const pause = (): void => {
+      pauseTimer = null;
+      if (stopped) return;
+      paused = true;
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      source?.close();
+      source = null;
+    };
+    const onVisibility = (): void => {
+      if (stopped) return;
+      if (isHidden()) {
+        if (!paused && pauseTimer === null) pauseTimer = setTimeout(pause, hiddenCloseMs);
+        return;
+      }
+      if (pauseTimer !== null) clearTimeout(pauseTimer);
+      pauseTimer = null;
+      if (paused) {
+        // seen again: a new source has no Last-Event-ID, so its first `open` says `resync` and the screens reload
+        paused = false;
+        failures = 0;
+        remade = true;
+        open();
+      }
+    };
+    // `open` can throw (a browser without EventSource): nothing is left behind then, so the listener comes after it
     open();
+    const page = pageOf();
+    page?.addEventListener('visibilitychange', onVisibility);
+    // a page that was opened in a tab behind the others starts its wait at once
+    if (isHidden()) onVisibility();
 
     return () => {
       stopped = true;
+      page?.removeEventListener('visibilitychange', onVisibility);
+      if (pauseTimer !== null) clearTimeout(pauseTimer);
+      pauseTimer = null;
       if (timer !== null) clearTimeout(timer);
       timer = null;
       source?.close();

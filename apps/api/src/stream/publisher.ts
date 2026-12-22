@@ -34,10 +34,15 @@ export interface HealthPort {
 export interface StreamIntervals {
   /** How often the quote and the engine are looked at while somebody listens (04 section 3: at most one quote a second). */
   readonly marketMs: number;
-  /** The same, while nobody listens: the engine, news and health events are still made, for the replay. */
+  /**
+   * The same, while nobody listens: the engine, news and health events are still made, for the replay. Every look is a
+   * query to the database, and on the free host every byte to it is bandwidth (5 GB a month): a minute is enough for a
+   * state that nobody is watching, and a first listener makes the looks happen at once (`wake`).
+   */
   readonly idleMs: number;
   /** An open signal's numbers move with the price: looked at this often, and sent when they changed. */
   readonly signalMs: number;
+  /** The news state and the newest HIGH headline, while somebody listens (Telegram carries the urgent ones). */
   readonly newsMs: number;
   /** The health map is sent when it changes and at least this often. */
   readonly healthMs: number;
@@ -45,9 +50,9 @@ export interface StreamIntervals {
 
 export const DEFAULT_INTERVALS: StreamIntervals = {
   marketMs: 1000,
-  idleMs: 10_000,
+  idleMs: 60_000,
   signalMs: 5000,
-  newsMs: 5000,
+  newsMs: 15_000,
   healthMs: 30_000,
 };
 
@@ -88,6 +93,8 @@ const notificationOf = (payload: string) => {
 export class StreamPublisher {
   private readonly intervals: StreamIntervals;
   private readonly timers = new Set<NodeJS.Timeout>();
+  /** For each timer loop, what brings its waiting turn forward (see `wake`). */
+  private readonly nudges: (() => void)[] = [];
   private stopped = true;
   private lastEngine: Engine | null = null;
   private lastNews: { state: News['state']; next: News['next'] } | null = null;
@@ -319,19 +326,32 @@ export class StreamPublisher {
     if (!this.stopped) return;
     this.stopped = false;
     const loop = (step: () => Promise<void>, delay: () => number): void => {
+      // the timer that is waiting, if the step is not running: `wake` brings it forward
+      let waiting: NodeJS.Timeout | null = null;
+      const turn = (): void => {
+        waiting = null;
+        void step()
+          .catch((error: unknown) => {
+            this.log('error', 'a step of the stream failed', error);
+          })
+          .finally(run);
+      };
       const run = (): void => {
         if (this.stopped) return;
         const timer = setTimeout(() => {
           this.timers.delete(timer);
-          void step()
-            .catch((error: unknown) => {
-              this.log('error', 'a step of the stream failed', error);
-            })
-            .finally(run);
+          turn();
         }, delay());
         timer.unref();
         this.timers.add(timer);
+        waiting = timer;
       };
+      this.nudges.push(() => {
+        if (waiting === null) return;
+        clearTimeout(waiting);
+        this.timers.delete(waiting);
+        turn();
+      });
       run();
     };
     const { hub } = this.options;
@@ -345,7 +365,7 @@ export class StreamPublisher {
     );
     loop(
       () => this.pollNews(),
-      () => this.intervals.newsMs,
+      () => (hub.subscribers > 0 ? this.intervals.newsMs : this.intervals.idleMs),
     );
     loop(
       () => this.pollHealth(),
@@ -353,9 +373,19 @@ export class StreamPublisher {
     );
   }
 
+  /**
+   * Brings every look that is waiting for its turn forward to now: called when the first listener comes, so that a page
+   * opened after a quiet night gets the price at once and not at the end of the slow idle wait. A look that is running
+   * is left alone (it is followed by a wait of the new length).
+   */
+  wake(): void {
+    for (const nudge of [...this.nudges]) nudge();
+  }
+
   stop(): void {
     this.stopped = true;
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.clear();
+    this.nudges.length = 0;
   }
 }

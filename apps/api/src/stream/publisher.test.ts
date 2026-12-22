@@ -572,6 +572,76 @@ describe('StreamPublisher: news and health', () => {
   });
 });
 
+describe('StreamPublisher: the first listener', () => {
+  const idle = { marketMs: 5, idleMs: 60_000, signalMs: 5, newsMs: 5, healthMs: 5 };
+
+  function waiting(extra: { gate?: boolean } = {}) {
+    const hub = new EventHub('b');
+    const market = new FakeMarket();
+    const news = { reads: 0 };
+    const publisher = new StreamPublisher({
+      hub,
+      market,
+      signals: new FakeSignals(),
+      news: {
+        read: () => {
+          news.reads += 1;
+          return Promise.resolve({ state: 'CLEAR', next: null, newestHigh: null });
+        },
+      },
+      now: () => NOW,
+      intervals: idle,
+    });
+    if (extra.gate) market.gate = new Promise(() => undefined);
+    publisher.start();
+    return { hub, market, news, publisher };
+  }
+
+  it('brings the slow looks of an idle night forward to now, and then looks at the pace of a listener', async () => {
+    const { hub, market, news, publisher } = waiting();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(market.calls).toBe(0); // a minute is the wait while nobody listens
+    expect(news.reads).toBe(0);
+    const got: Stamped[] = [];
+    hub.subscribe((stamped) => got.push(stamped));
+    publisher.wake();
+    await vi.waitFor(() => {
+      expect(got.filter((stamped) => stamped.event.event === 'quote').length).toBeGreaterThan(3);
+    }, 3000);
+    expect(news.reads).toBeGreaterThan(0);
+    publisher.stop();
+  });
+
+  it('does nothing before it has been started, after it has been stopped, and while no look is waiting', async () => {
+    const idleHub = new EventHub('b');
+    const never = new StreamPublisher({
+      hub: idleHub,
+      market: new FakeMarket(),
+      signals: new FakeSignals(),
+      now: () => NOW,
+      intervals: idle,
+    });
+    never.wake();
+
+    const { market, publisher } = waiting({ gate: true });
+    publisher.wake(); // brings the first look forward: it starts and is held by the gate
+    await vi.waitFor(() => {
+      expect(market.calls).toBe(1);
+    }, 3000);
+    publisher.wake(); // that look is running: a second one is not started on top of it
+    publisher.wake();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(market.calls).toBe(1);
+
+    const stopped = waiting();
+    stopped.publisher.stop();
+    stopped.publisher.wake();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(stopped.market.calls).toBe(0);
+    publisher.stop();
+  });
+});
+
 describe('StreamPublisher: the timers', () => {
   it('works on its own once started, faster while somebody listens, and stops when it is told', async () => {
     const hub = new EventHub('b');
@@ -614,6 +684,37 @@ describe('StreamPublisher: the timers', () => {
         },
         now: () => NOW,
         intervals: { marketMs: 1000, idleMs: 5000, signalMs: 1000, newsMs: 1000, healthMs: 10 },
+      });
+      publisher.start();
+      return publisher;
+    };
+    const listened = start('listened', true);
+    const alone = start('alone', false);
+    await vi.waitFor(() => {
+      expect(reads.listened).toBeGreaterThan(3);
+    }, 3000);
+    listened.stop();
+    alone.stop();
+    expect(reads.alone).toBe(0); // its first look is only after 5 s
+  });
+
+  it('does not look at the news every few seconds for nobody: only every `idleMs` when nobody listens, every `newsMs` when somebody does', async () => {
+    const reads = { listened: 0, alone: 0 };
+    const start = (key: 'listened' | 'alone', listen: boolean): StreamPublisher => {
+      const hub = new EventHub('b');
+      if (listen) hub.subscribe(() => undefined);
+      const publisher = new StreamPublisher({
+        hub,
+        market: new FakeMarket(),
+        signals: new FakeSignals(),
+        news: {
+          read: () => {
+            reads[key] += 1;
+            return Promise.resolve({ state: 'CLEAR', next: null, newestHigh: null });
+          },
+        },
+        now: () => NOW,
+        intervals: { marketMs: 1000, idleMs: 5000, signalMs: 1000, newsMs: 10, healthMs: 1000 },
       });
       publisher.start();
       return publisher;

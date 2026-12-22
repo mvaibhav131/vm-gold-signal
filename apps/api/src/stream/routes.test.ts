@@ -1,6 +1,6 @@
 import net from 'node:net';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { makeHarness, type Harness } from '../testing/harness';
 import { isEvent, listenOnFreePort, openStream } from '../testing/sseClient';
@@ -71,6 +71,34 @@ describe('GET /stream', () => {
     const engine = await stream.next(isEvent('engine'));
     expect(engine.id).toBe('boot:2');
     stream.close();
+    await h.app.close();
+  });
+
+  it('tells that a first listener has come, and not about the second', async () => {
+    let told = 0;
+    const subscribersWhenTold: number[] = [];
+    const { h, hub, port, cookie } = await setup({
+      onFirstListener: () => {
+        told += 1;
+        subscribersWhenTold.push(hub.subscribers);
+      },
+    });
+    const first = await openStream(port, { cookie });
+    await first.next((frame) => frame.retry !== null);
+    const second = await openStream(port, { cookie });
+    await second.next((frame) => frame.retry !== null);
+    expect(told).toBe(1);
+    expect(subscribersWhenTold).toEqual([1]);
+    first.close();
+    second.close();
+    // once nobody listens the next stream is a first one again
+    await vi.waitFor(() => {
+      expect(hub.subscribers).toBe(0);
+    }, 3000);
+    const third = await openStream(port, { cookie });
+    await third.next((frame) => frame.retry !== null);
+    expect(told).toBe(2);
+    third.close();
     await h.app.close();
   });
 

@@ -16,6 +16,8 @@ export interface StreamDeps {
   readonly revalidateMs?: number;
   /** A client that does not read: at this many bytes waiting the connection is dropped (it reconnects and is caught up). */
   readonly maxBufferedBytes?: number;
+  /** Told when a stream is the first one open: the looks that wait for their slow idle turn are brought forward. */
+  readonly onFirstListener?: () => void;
 }
 
 /** `Last-Event-ID` of a reconnecting browser (the standard header; nothing else carries it). */
@@ -99,6 +101,8 @@ export function registerStreamRoutes(app: FastifyInstance, deps: StreamDeps): vo
       };
       if (subscription.resync !== null) send(frameOf(subscription.resync));
       for (const stamped of subscription.backlog) send(frameOf(stamped));
+      // the backlog goes first; the looks that follow bring the state up to now
+      if (deps.hub.subscribers === 1) deps.onFirstListener?.();
 
       timers.push(
         setInterval(() => {

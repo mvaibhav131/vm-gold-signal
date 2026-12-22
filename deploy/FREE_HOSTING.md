@@ -237,6 +237,23 @@ ticks of the last 14 days exist only in the database.
   the worker writes wakes it at once) and its statements are prepared. Measured on the real database over 3 minutes
   each, the worker sent 6.4 KB/s before (0.56 GB a day) and 1.1 KB/s after (0.10 GB a day). To watch it: Render, Billing,
   Monthly included usage. The ticks (about 0.4 KB/s) are what is left, with the other polls of the worker.
+- **Suspended again on 21 Dec 2026 (17:37 IST), 8 days before the month ended (the second time).** The worker's last
+  heartbeat was 21 Dec 12:07 UTC. The owner's mail was not read when this was written, so that it was the 5 GB again is the
+  likely reading, not a proven one: 5 GB over the 20.5 days since 1 Dec is 0.24 GB a day, twice the 0.10 GB a day measured
+  for the worker alone in November. The missing part was the **api**, which was not measured then: its stream publisher
+  looks at the database round the clock even when nobody has the page open (the market every 10 s, the health every 10 s and
+  the news every 5 s, each a query with its text; the news look is about 2.3 KB). Measured on 22 Dec on the real database
+  (a script that runs the publisher's own readers and counts the bytes of every socket, TLS included): **0.088 GB a day with
+  nobody listening, 0.131 GB a day with one page open**. With the worker that is about 0.19 GB a day with no page open at
+  all, and a page that stays open all day adds the rest (its stream, its polls, the candles of the chart). The fix: nobody
+  listening means a look a minute, the news is looked at every 15 s while somebody listens (it was every 5 s for nobody
+  too), a first listener makes the waiting looks happen at once (`StreamPublisher.wake`), and a page that has been out of
+  sight for 2 minutes closes its stream and opens it again when it is seen (`hiddenCloseMs` of the http client). After the
+  fix: 0.013 GB a day with nobody listening, 0.114 GB a day with a page open (the price is still read every second:
+  1.1 KB/s). **The worker was not measured again** (its pollers: the decision loop 5 s, the health watcher 5 s, the news and
+  calendar alerts 10 s, the tracker, the sender, the heartbeat 15 s with its metadata, and the ticks); that needs the worker
+  running, and Render was suspended. What the owner can do meanwhile: the service resumes when Render resets the 5 GB
+  (1 Jan), or a card on the workspace pays for more; `pnpm aiven here` or `node` on the PC runs the worker in between.
 - **A worker that was silent for 19 hours while the website answered (9-10 Dec 2026).** The worker's heartbeat and last tick
   were from 9 Dec 14:37 UTC; on 10 Dec 15:11 IST the page showed FEED DISCONNECTED and `/api/v1/health/ready` said
   `not_ready`, while the provider was fine (a listener on the Biquote hub got 59 quotes in 25 s). The day before, the worker
