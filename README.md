@@ -6,7 +6,7 @@ XAU/USD decision-support system (manual execution only: it never trades). Design
 
 - Node 24 LTS (see `.nvmrc`; Node 22.22+ also works for development)
 - pnpm 10 (`packageManager` in `package.json`)
-- Docker (database integration tests, from phase B2; Testcontainers starts its own throw-away `pgvector/pgvector:pg17` container on a random port and does not touch other containers)
+- Docker (database integration tests, from phase B2; Testcontainers starts its own throw-away `pgvector/pgvector:pg17` container on a random port and does not touch other containers).
 
 ## Run it on your PC with live data.
 
@@ -105,7 +105,7 @@ pnpm e2e:stack      # U5c: a read-only look in a browser at a stack that is runn
 pnpm web:budget     # after a build: the initial route must stay under 400 KB gzip
 ```
 
-## Layout
+## Layouts
 
 ```text
 apps/       web (React + Mantine; mock data in the preview, the live client of U5 for a build with VITE_DATA_SOURCE=live), api and worker
