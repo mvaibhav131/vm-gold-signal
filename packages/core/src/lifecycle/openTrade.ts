@@ -5,12 +5,23 @@ import type { QuoteTick, TradeEvent, TradeOutcome, TradeSpec, TradeState } from 
 export interface LifecycleParams {
   /**
    * A feed that has been silent for longer than this is stale (`gates.maxTickAgeSec`, in
-   * milliseconds). A stale feed inside the entry window cancels a signal that has not moved yet.
+   * milliseconds). A stale feed inside the entry window cancels a signal that has not moved yet:
+   * judged by the times of the ticks themselves (a hole between two ticks).
    */
   readonly staleMs: number;
+  /**
+   * How long no tick may *arrive* before the clock calls the feed stale (milliseconds; `staleMs` when not given). On a
+   * busy minute the ticks reach the worker in bursts, 10 to 33 s after their own time while their times are 1 to 3 s
+   * apart (7 to 18 Dec 2026: 24 signals were cancelled although the feed had no hole at all): a silence in the arrival
+   * is only a dead feed when it is long, and a hole in the times is judged by `staleMs`.
+   */
+  readonly clockStaleMs?: number;
   /** A silence longer than this closes the trade as DATA_INVALID (60 s, `MAX_TRADE_GAP_MS`). */
   readonly maxGapMs?: number;
 }
+
+/** The silence in the arrival of ticks that makes the clock call a feed stale (the worker's setting; see `clockStaleMs`). */
+export const CLOCK_STALE_MS = 45_000;
 
 /** What the signal log records for a trade: the events of the tracker, and the cancellation. */
 export interface LifecycleEvent {
@@ -49,6 +60,7 @@ export interface TradeUpdate {
 export class OpenTrade {
   private readonly tracker: TradeTracker;
   private readonly staleMs: number;
+  private readonly clockStaleMs: number;
   private readonly maxGapMs: number;
   private lastAt: number;
   private cancel: TradeOutcome | null = null;
@@ -61,12 +73,16 @@ export class OpenTrade {
   ) {
     assertFinite(entryValidUntil, 'entryValidUntil');
     this.staleMs = params.staleMs;
+    this.clockStaleMs = params.clockStaleMs ?? params.staleMs;
     this.maxGapMs = params.maxGapMs ?? MAX_TRADE_GAP_MS;
     if (!(this.staleMs > 0) || !Number.isFinite(this.staleMs)) {
       throw new RangeError('staleMs must be above zero');
     }
-    if (!(this.maxGapMs >= this.staleMs) || !Number.isFinite(this.maxGapMs)) {
-      throw new RangeError('maxGapMs must not be below staleMs');
+    if (!(this.clockStaleMs >= this.staleMs) || !Number.isFinite(this.clockStaleMs)) {
+      throw new RangeError('clockStaleMs must not be below staleMs');
+    }
+    if (!(this.maxGapMs >= this.clockStaleMs) || !Number.isFinite(this.maxGapMs)) {
+      throw new RangeError('maxGapMs must not be below staleMs or clockStaleMs');
     }
     this.tracker = new TradeTracker(spec, this.maxGapMs);
     this.lastAt = spec.fillAt;
@@ -104,8 +120,9 @@ export class OpenTrade {
       this.ignored += 1;
       return this.update([], null, null);
     }
+    // a hole between the times of two ticks: the feed itself was silent
     const silent = tick.t - this.lastAt;
-    const staleAt = this.staleCancelAt(silent);
+    const staleAt = this.staleCancelAt(silent, this.staleMs);
     if (staleAt !== null) return this.cancelled(staleAt, silent);
     const events = this.tracker.observeTick(tick);
     this.lastAt = tick.t;
@@ -115,13 +132,15 @@ export class OpenTrade {
   /**
    * Looks at the clock, for a feed that has gone quiet: `now` is the source time that the feed would
    * show now (the newest tick's time plus the time that has passed since it came). It cancels or
-   * closes a trade whose feed is silent, and does nothing while ticks keep coming.
+   * closes a trade whose feed is silent, and does nothing while ticks keep coming. A cancel needs
+   * `clockStaleMs` of silence in the arrival (see `LifecycleParams`): ticks that come late in a burst
+   * are not a dead feed, and the times of the ticks that follow say whether there was a hole.
    */
   observeClock(now: number): TradeUpdate {
     if (!this.isOpen) return this.update([], null, null);
     assertFinite(now, 'clock time');
     const silent = now - this.lastAt;
-    const staleAt = this.staleCancelAt(silent);
+    const staleAt = this.staleCancelAt(silent, this.clockStaleMs);
     if (staleAt !== null) return this.cancelled(staleAt, silent);
     if (silent > this.maxGapMs) {
       const events = this.tracker.closeOnGap(this.lastAt + this.maxGapMs);
@@ -131,9 +150,12 @@ export class OpenTrade {
     return this.update([], null, null);
   }
 
-  /** When the silence of `silentMs` made the feed stale inside the entry window of an untouched trade, else null. */
-  private staleCancelAt(silentMs: number): number | null {
-    if (silentMs <= this.staleMs || this.tracker.state.status !== 'ACTIVE') return null;
+  /**
+   * When a silence of `silentMs`, longer than `limitMs`, made the feed stale inside the entry window of an untouched
+   * trade, else null. The instant is always the last tick plus `staleMs`, whichever way the silence was seen.
+   */
+  private staleCancelAt(silentMs: number, limitMs: number): number | null {
+    if (silentMs <= limitMs || this.tracker.state.status !== 'ACTIVE') return null;
     const staleAt = this.lastAt + this.staleMs;
     return staleAt < this.entryValidUntil ? staleAt : null;
   }

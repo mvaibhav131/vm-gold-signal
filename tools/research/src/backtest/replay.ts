@@ -166,6 +166,7 @@ export function replay(allBars: readonly BidBar[], options: ReplayOptions): Repl
         regime: draft.regime,
         session: draft.session,
         warnings: draft.warnings,
+        riskAtr: draft.riskDistance / draft.atr5,
         plan,
         results,
       });

@@ -107,6 +107,7 @@ export function signalOf(
     regime: 'TREND_UP',
     session: 'LONDON',
     warnings: [],
+    riskAtr: 2,
     plan: planAt('BUY'),
     results: { A: result(nets[0]), B: result(nets[1]), C: result(nets[2]) },
     ...change,

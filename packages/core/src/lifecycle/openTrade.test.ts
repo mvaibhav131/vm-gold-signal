@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_TRADE_GAP_MS, TradeTracker } from '../trade/tracker';
 import { DECIDED_AT, SECOND, flipPrice, flipSpec, specOf } from '../trade/test-data';
 import type { QuoteTick, TradeSpec } from '../trade/types';
-import { OpenTrade, replayTrade, type LifecycleParams } from './openTrade';
+import { OpenTrade, CLOCK_STALE_MS, replayTrade, type LifecycleParams } from './openTrade';
 
 type Side = 'BUY' | 'SELL';
 
@@ -272,6 +272,54 @@ describe.each(['BUY', 'SELL'] as const)('an open %s trade', (side) => {
       expect(update.state.status).toBe('CLOSED');
     });
 
+    describe('with a longer silence for the clock than for the ticks', () => {
+      const LATE: LifecycleParams = { staleMs: STALE_MS, clockStaleMs: 45_000 };
+
+      it('does not cancel while ticks may be on their way: 10 s to 45 s of nothing arriving is not a dead feed', () => {
+        const r = rig(LATE);
+        r.tick(8, 4018);
+        for (const s of [19, 30, 53]) {
+          expect(r.clock(s), `at ${String(s)} s`).toMatchObject({ events: [], cancelled: null });
+        }
+        expect(r.trade.isOpen).toBe(true);
+      });
+
+      it('cancels after more than the clock limit, still at the instant it went stale by the ticks', () => {
+        const r = rig(LATE);
+        r.tick(8, 4018);
+        expect(r.clock(53)).toMatchObject({ events: [] });
+        const update = r.clock(53.001);
+        expect(update.events).toEqual([{ type: 'CANCELLED', at: r.at(18), price: null }]);
+        expect(update.cancelled).toEqual({ staleSeconds: 45 });
+      });
+
+      it('carries on when the ticks arrive late and their own times have no hole', () => {
+        const r = rig(LATE);
+        r.tick(8, 4018);
+        r.clock(40); // 32 s in which nothing arrived
+        for (let s = 9; s <= 40; s += 1) expect(r.tick(s, 4018).events).toEqual([]);
+        expect(r.trade.isOpen).toBe(true);
+        expect(r.trade.lastTickAt).toBe(r.at(40));
+      });
+
+      it('still cancels a hole in the times of the ticks themselves, at the limit of the ticks', () => {
+        const r = rig(LATE);
+        r.tick(8, 4018);
+        const update = r.tick(30, 4018); // the next tick says 22 s went by in its own time
+        expect(update.events).toEqual([{ type: 'CANCELLED', at: r.at(18), price: null }]);
+        expect(update.cancelled).toEqual({ staleSeconds: 22 });
+      });
+
+      it('leaves the gap rule at 60 s alone', () => {
+        const r = rig(LATE);
+        for (let s = 5; s <= 200; s += 5) r.tick(s, 4019);
+        expect(r.clock(260)).toMatchObject({ events: [], outcome: null });
+        expect(r.clock(260.001).events).toEqual([
+          { type: 'DATA_INVALID', at: r.at(260), price: null },
+        ]);
+      });
+    });
+
     it('closes a trade as DATA_INVALID after more than 60 s of silence, at the instant the limit passed', () => {
       const r = rig();
       for (let s = 5; s <= 200; s += 5) r.tick(s, 4019);
@@ -382,6 +430,31 @@ describe('an open trade must be set up properly', () => {
     expect(
       () => new OpenTrade(spec, DECIDED_AT + VALID_MS, { staleMs: 10_000, maxGapMs: 10_000 }),
     ).not.toThrow();
+  });
+
+  it('refuses a clock limit below the stale limit or above the gap limit, and takes the ones in between', () => {
+    const make = (clockStaleMs: number) => () =>
+      new OpenTrade(spec, DECIDED_AT + VALID_MS, { staleMs: 10_000, clockStaleMs });
+    expect(make(9_999)).toThrow(RangeError);
+    expect(make(Number.NaN)).toThrow(RangeError);
+    expect(make(60_001)).toThrow(RangeError);
+    expect(make(10_000)).not.toThrow();
+    expect(make(45_000)).not.toThrow();
+    expect(make(60_000)).not.toThrow();
+  });
+
+  it('keeps the clock limit equal to the stale limit when none is given', () => {
+    const trade = new OpenTrade(spec, DECIDED_AT + VALID_MS, PARAMS);
+    trade.observeTick({ t: spec.fillAt + 5_000, bid: 4018, ask: 4018.12 });
+    expect(trade.observeClock(spec.fillAt + 15_000).events).toEqual([]);
+    expect(trade.observeClock(spec.fillAt + 15_001).events.map((event) => event.type)).toEqual([
+      'CANCELLED',
+    ]);
+  });
+
+  it('has a worker limit for the clock that is long enough for a late burst and below the gap limit', () => {
+    expect(CLOCK_STALE_MS).toBe(45_000);
+    expect(CLOCK_STALE_MS).toBeLessThan(MAX_TRADE_GAP_MS);
   });
 
   it('refuses an entry validity that is not a time', () => {

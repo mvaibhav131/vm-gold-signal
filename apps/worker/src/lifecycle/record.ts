@@ -1,4 +1,10 @@
-import type { LifecycleParams, ReviewedTrade, SignalRef, TradeSpec } from '@vmgs/core';
+import {
+  CLOCK_STALE_MS,
+  type LifecycleParams,
+  type ReviewedTrade,
+  type SignalRef,
+  type TradeSpec,
+} from '@vmgs/core';
 
 import type { SignalRecord } from './types';
 
@@ -27,9 +33,13 @@ export function specOfRecord(record: SignalRecord): TradeSpec {
   };
 }
 
-/** A feed that is silent for longer than `gates.maxTickAgeSec` of the strategy version is stale. */
+/**
+ * A feed whose own ticks leave a hole longer than `gates.maxTickAgeSec` of the strategy version is stale; one that
+ * delivers nothing for `CLOCK_STALE_MS` is dead (ticks that arrive late in a burst are neither).
+ */
 export function lifecycleParamsOf(record: SignalRecord): LifecycleParams {
-  return { staleMs: record.maxTickAgeSec * 1000 };
+  const staleMs = record.maxTickAgeSec * 1000;
+  return { staleMs, clockStaleMs: Math.max(staleMs, CLOCK_STALE_MS) };
 }
 
 export function signalRefOf(record: SignalRecord): SignalRef {

@@ -26,6 +26,8 @@ export interface BacktestSignal {
   readonly regime: string;
   readonly session: string;
   readonly warnings: readonly string[];
+  /** The stop distance in ATR(5m) at the decision: the size of the stop, comparable across years and price levels. */
+  readonly riskAtr: number;
   readonly plan: TradePlan;
   readonly results: Readonly<Record<ScenarioKey, TradeResult>>;
 }

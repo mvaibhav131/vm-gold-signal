@@ -358,13 +358,36 @@ describe('a signal that could not be followed', () => {
     await rig.tick(5, 4018);
     await rig.at(14);
     expect(rig.store.outcomes.has(id)).toBe(false);
-    await rig.at(30);
+    // ticks that come late in a burst are not a dead feed: it takes 45 s of nothing arriving
+    await rig.at(40);
+    expect(rig.store.outcomes.has(id)).toBe(false);
+    await rig.at(60);
     expect(rig.store.outcomes.get(id)?.outcome).toMatchObject({
       result: 'CANCELLED',
       closedAt: FILL_AT + 15 * SECOND,
     });
-    expect(rig.store.outcomes.get(id)?.meta).toEqual({ staleSeconds: 24 });
+    expect(rig.store.outcomes.get(id)?.meta).toEqual({ staleSeconds: 54 });
     expect(rig.tracker.openIds).toEqual([]);
+    await rig.stop();
+  });
+
+  it('ticks that reach the worker late, in a burst, do not cancel a signal: their own times have no hole', async () => {
+    const rig = await started();
+    await rig.create();
+    const id = onlyId(rig.store);
+    await rig.tick(5, 4018);
+    await rig.at(40); // 34 s in which nothing arrived: the 7 to 18 Dec 2026 pattern of a busy minute
+    expect(rig.store.outcomes.has(id)).toBe(false);
+    // everything that happened in between arrives at once, a second a tick apart in its own time
+    const burst = Array.from({ length: 34 }, (_, i) => ({
+      ...tickAt(6 + i, 4018),
+      rxAt: FILL_AT + 41 * SECOND,
+    }));
+    await rig.deliver(burst);
+    await rig.at(42);
+    expect(rig.store.outcomes.has(id)).toBe(false);
+    expect(rig.store.eventsOf(id).map((event) => event.type)).toEqual(['CREATED']);
+    expect(rig.tracker.openIds).toEqual([id]);
     await rig.stop();
   });
 
@@ -405,6 +428,8 @@ describe('a signal that could not be followed', () => {
     const id = onlyId(rig.store);
     await rig.at(9);
     expect(rig.tracker.openIds).toEqual([id]);
+    await rig.at(40);
+    expect(rig.tracker.openIds).toEqual([id]);
     await rig.at(100);
     expect(rig.store.outcomes.get(id)?.outcome).toMatchObject({
       result: 'CANCELLED',
@@ -420,9 +445,11 @@ describe('a signal that could not be followed', () => {
     await rig.create();
     const id = onlyId(rig.store);
     await rig.at(14);
+    expect(rig.store.outcomes.has(id)).toBe(false);
+    await rig.at(60);
     expect(rig.store.outcomes.get(id)).toMatchObject({
       outcome: { result: 'CANCELLED', closedAt: FILL_AT + 10 * SECOND },
-      meta: { staleSeconds: 11 },
+      meta: { staleSeconds: 57 },
     });
     await rig.stop();
   });
@@ -663,10 +690,10 @@ describe('restart recovery', () => {
     await rig.create();
     const id = onlyId(rig.store);
     await rig.tick(5, 4018);
-    // the worker comes back 30 seconds later; nothing was stored in between
-    rig.clock.now = FILL_AT + 40 * SECOND;
+    // the worker comes back a minute later; nothing was stored in between
+    rig.clock.now = FILL_AT + 70 * SECOND;
     await rig.restart();
-    await rig.at(40);
+    await rig.at(70);
     expect(rig.store.outcomes.get(id)?.outcome).toMatchObject({
       result: 'CANCELLED',
       closedAt: FILL_AT + 15 * SECOND,
