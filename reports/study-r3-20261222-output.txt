@@ -1,0 +1,88 @@
+﻿TRAIN minutes 1018912 2022-01-02T23:00:00.000Z -> 2024-12-31T21:57:00.000Z
+1m F1 opening range (stop orders)                  n= 1448 (1.9/d) gross= -0.278 net= -0.402 fix.25= -0.664 costR=0.124 t= -8.91 win%=21 yrs=-0.42/-0.37/-0.42
+1m F1 opening range (stop orders) [M]              n= 1448 (1.9/d) gross= -0.103 net= -0.227 fix.25= -0.489 costR=0.124 t= -5.14 win%=24 yrs=-0.25/-0.23/-0.20
+1m F2 noise-band momentum                          n=  752 (1.0/d) gross=  0.045 net= -0.080 fix.25= -0.453 costR=0.125 t= -1.18 win%=26 yrs=-0.02/-0.14/-0.07
+1m F2 noise-band momentum [M]                      n=  752 (1.0/d) gross=  0.052 net= -0.073 fix.25= -0.446 costR=0.125 t= -1.10 win%=27 yrs=-0.03/-0.07/-0.12
+1m F3 Asian range sweep, fade                      n=  627 (0.8/d) gross=  0.019 net= -0.106 fix.25= -0.469 costR=0.125 t= -1.45 win%=25 yrs=-0.02/-0.20/-0.10
+1m F3 Asian range sweep, fade [M]                  n=  627 (0.8/d) gross=  0.036 net= -0.089 fix.25= -0.452 costR=0.125 t= -1.21 win%=26 yrs=0.01/-0.09/-0.20
+1m F4 NR7 expansion (stop orders)                  n=20534 (27.2/d) gross=  0.243 net=  0.118 fix.25= -0.127 costR=0.125 t=  9.77 win%=38 yrs=0.11/0.13/0.12 PASS
+1m F4 NR7 expansion (stop orders) [M]              n=20534 (27.2/d) gross= -0.187 net= -0.311 fix.25= -0.556 costR=0.125 t=-30.27 win%=26 yrs=-0.30/-0.31/-0.33
+1m F5 round number $10, with it                    n= 4399 (5.8/d) gross=  0.092 net= -0.031 fix.25= -0.225 costR=0.123 t= -1.17 win%=30 yrs=-0.06/0.00/-0.02
+1m F5 round number $10, with it [M]                n= 4399 (5.8/d) gross=  0.026 net= -0.097 fix.25= -0.291 costR=0.123 t= -3.77 win%=29 yrs=-0.11/-0.03/-0.12
+1m F6 08:30 NY release break                       n=  695 (0.9/d) gross=  0.044 net= -0.076 fix.25= -0.348 costR=0.120 t= -1.08 win%=26 yrs=-0.27/-0.08/0.11
+1m F6 08:30 NY release break [M]                   n=  695 (0.9/d) gross=  0.186 net=  0.066 fix.25= -0.205 costR=0.120 t=  0.90 win%=30 yrs=0.01/0.34/-0.08
+3m F1 opening range (stop orders)                  n= 1448 (1.9/d) gross= -0.138 net= -0.235 fix.25= -0.440 costR=0.097 t= -4.75 win%=20 yrs=-0.31/-0.17/-0.22
+3m F1 opening range (stop orders) [M]              n= 1448 (1.9/d) gross= -0.074 net= -0.171 fix.25= -0.376 costR=0.097 t= -3.52 win%=21 yrs=-0.19/-0.20/-0.12
+3m F2 noise-band momentum                          n=  736 (1.0/d) gross=  0.123 net=  0.027 fix.25= -0.240 costR=0.097 t=  0.36 win%=25 yrs=0.07/-0.00/0.02
+3m F2 noise-band momentum [M]                      n=  736 (1.0/d) gross=  0.033 net= -0.064 fix.25= -0.331 costR=0.097 t= -0.89 win%=23 yrs=-0.03/0.02/-0.17
+3m F3 Asian range sweep, fade                      n=  603 (0.8/d) gross= -0.013 net= -0.110 fix.25= -0.384 costR=0.097 t= -1.41 win%=22 yrs=-0.10/-0.25/0.02
+3m F3 Asian range sweep, fade [M]                  n=  603 (0.8/d) gross=  0.009 net= -0.088 fix.25= -0.362 costR=0.097 t= -1.12 win%=23 yrs=-0.16/0.03/-0.13
+3m F4 NR7 expansion (stop orders)                  n= 8523 (11.3/d) gross=  0.131 net=  0.025 fix.25= -0.186 costR=0.106 t=  1.16 win%=27 yrs=0.03/0.03/0.02
+3m F4 NR7 expansion (stop orders) [M]              n= 8523 (11.3/d) gross= -0.073 net= -0.179 fix.25= -0.389 costR=0.106 t= -9.21 win%=23 yrs=-0.18/-0.17/-0.19
+3m F5 round number $10, with it                    n= 2406 (3.2/d) gross= -0.013 net= -0.111 fix.25= -0.270 costR=0.098 t= -2.92 win%=23 yrs=-0.11/-0.02/-0.15
+3m F5 round number $10, with it [M]                n= 2406 (3.2/d) gross=  0.008 net= -0.090 fix.25= -0.248 costR=0.098 t= -2.35 win%=25 yrs=-0.12/0.02/-0.12
+3m F6 08:30 NY release break                       n=  667 (0.9/d) gross=  0.074 net= -0.022 fix.25= -0.234 costR=0.095 t= -0.28 win%=23 yrs=-0.19/0.04/0.10
+3m F6 08:30 NY release break [M]                   n=  667 (0.9/d) gross=  0.161 net=  0.065 fix.25= -0.147 costR=0.095 t=  0.82 win%=25 yrs=0.06/0.32/-0.12
+5m F1 opening range (stop orders)                  n= 1448 (1.9/d) gross= -0.018 net= -0.098 fix.25= -0.266 costR=0.080 t= -1.87 win%=22 yrs=-0.14/-0.12/-0.03
+5m F1 opening range (stop orders) [M]              n= 1448 (1.9/d) gross= -0.137 net= -0.217 fix.25= -0.385 costR=0.080 t= -4.38 win%=20 yrs=-0.15/-0.32/-0.19
+5m F2 noise-band momentum                          n=  726 (1.0/d) gross=  0.076 net= -0.004 fix.25= -0.212 costR=0.080 t= -0.05 win%=23 yrs=0.18/-0.16/-0.03
+5m F2 noise-band momentum [M]                      n=  726 (1.0/d) gross= -0.102 net= -0.182 fix.25= -0.390 costR=0.080 t= -2.69 win%=20 yrs=-0.20/-0.10/-0.24
+5m F3 Asian range sweep, fade                      n=  586 (0.8/d) gross= -0.053 net= -0.133 fix.25= -0.352 costR=0.080 t= -1.70 win%=21 yrs=-0.36/-0.11/0.08
+5m F3 Asian range sweep, fade [M]                  n=  586 (0.8/d) gross= -0.034 net= -0.114 fix.25= -0.333 costR=0.080 t= -1.45 win%=22 yrs=-0.04/-0.22/-0.09
+5m F4 NR7 expansion (stop orders)                  n= 5334 (7.1/d) gross=  0.093 net=  0.013 fix.25= -0.147 costR=0.080 t=  0.52 win%=28 yrs=0.00/0.11/-0.04
+5m F4 NR7 expansion (stop orders) [M]              n= 5334 (7.1/d) gross= -0.062 net= -0.142 fix.25= -0.302 costR=0.080 t= -5.84 win%=24 yrs=-0.12/-0.22/-0.11
+5m F5 round number $10, with it                    n= 1801 (2.4/d) gross=  0.064 net= -0.016 fix.25= -0.140 costR=0.080 t= -0.35 win%=25 yrs=-0.11/0.18/-0.04
+5m F5 round number $10, with it [M]                n= 1801 (2.4/d) gross=  0.008 net= -0.072 fix.25= -0.196 costR=0.080 t= -1.62 win%=24 yrs=-0.07/0.00/-0.12
+5m F6 08:30 NY release break                       n=  656 (0.9/d) gross=  0.018 net= -0.062 fix.25= -0.224 costR=0.080 t= -0.79 win%=21 yrs=-0.28/0.03/0.09
+5m F6 08:30 NY release break [M]                   n=  656 (0.9/d) gross=  0.141 net=  0.061 fix.25= -0.101 costR=0.080 t=  0.75 win%=24 yrs=0.21/0.23/-0.21
+15m F1 opening range (stop orders)                 n= 1448 (1.9/d) gross=  0.088 net=  0.035 fix.25= -0.070 costR=0.052 t=  0.66 win%=24 yrs=0.12/-0.11/0.08
+15m F1 opening range (stop orders) [M]             n= 1448 (1.9/d) gross= -0.096 net= -0.149 fix.25= -0.254 costR=0.052 t= -2.96 win%=20 yrs=-0.08/-0.21/-0.17
+15m F2 noise-band momentum                         n=  671 (0.9/d) gross=  0.034 net= -0.017 fix.25= -0.131 costR=0.051 t= -0.23 win%=23 yrs=-0.17/-0.04/0.14
+15m F2 noise-band momentum [M]                     n=  671 (0.9/d) gross= -0.054 net= -0.105 fix.25= -0.219 costR=0.051 t= -1.45 win%=22 yrs=-0.17/-0.09/-0.06
+15m F3 Asian range sweep, fade                     n=  550 (0.7/d) gross=  0.017 net= -0.033 fix.25= -0.166 costR=0.050 t= -0.40 win%=23 yrs=-0.02/0.02/-0.11
+15m F3 Asian range sweep, fade [M]                 n=  550 (0.7/d) gross=  0.044 net= -0.006 fix.25= -0.138 costR=0.050 t= -0.07 win%=24 yrs=0.08/-0.15/0.04
+15m F4 NR7 expansion (stop orders)                 n= 1746 (2.3/d) gross=  0.031 net= -0.017 fix.25= -0.109 costR=0.049 t= -0.40 win%=27 yrs=0.01/-0.06/-0.01
+15m F4 NR7 expansion (stop orders) [M]             n= 1746 (2.3/d) gross=  0.009 net= -0.040 fix.25= -0.131 costR=0.049 t= -0.92 win%=27 yrs=0.01/0.03/-0.14
+15m F5 round number $10, with it                   n=  986 (1.3/d) gross=  0.028 net= -0.024 fix.25= -0.104 costR=0.052 t= -0.40 win%=24 yrs=-0.06/0.17/-0.09
+15m F5 round number $10, with it [M]               n=  986 (1.3/d) gross= -0.040 net= -0.092 fix.25= -0.172 costR=0.052 t= -1.55 win%=23 yrs=-0.10/-0.17/-0.05
+15m F6 08:30 NY release break                      n=  598 (0.8/d) gross= -0.026 net= -0.077 fix.25= -0.169 costR=0.051 t= -0.94 win%=20 yrs=-0.16/-0.06/-0.01
+15m F6 08:30 NY release break [M]                  n=  598 (0.8/d) gross=  0.118 net=  0.067 fix.25= -0.025 costR=0.051 t=  0.73 win%=24 yrs=0.28/-0.11/-0.02
+tests 48 with t>=2 (positive): 1 mean of the gross means 0.0114 passes [ '1m F4 NR7 expansion (stop orders)' ]
+--- DIAG 1m NR7 follow
+exit T (target/stop/time)                    n= 2120 gross=  4.000 net=  3.876 t=46145.65
+exit S (target/stop/time)                    n=11614 gross= -1.000 net= -1.125 t=-16118.08
+exit X (target/stop/time)                    n= 6800 gross=  1.195 net=  1.070 t= 82.73
+triggered in the 1st minute after            n=19796 gross=  0.246 net=  0.121 t=  9.80
+triggered later                              n=  738 gross=  0.173 net=  0.049 t=  0.77
+range/ATR5 quartile 1 (small to big)         n= 5133 gross=  0.287 net=  0.162 t=  7.21
+range/ATR5 quartile 2 (small to big)         n= 5133 gross=  0.212 net=  0.087 t=  3.72
+range/ATR5 quartile 3 (small to big)         n= 5133 gross=  0.246 net=  0.121 t=  4.89
+range/ATR5 quartile 4 (small to big)         n= 5135 gross=  0.228 net=  0.104 t=  3.97
+decision hour 7 UTC                          n= 1781 gross=  0.324 net=  0.199 t=  4.30
+decision hour 8 UTC                          n= 1725 gross=  0.360 net=  0.235 t=  5.09
+decision hour 9 UTC                          n= 1700 gross=  0.240 net=  0.115 t=  2.80
+decision hour 10 UTC                         n= 1647 gross=  0.231 net=  0.106 t=  2.58
+decision hour 11 UTC                         n= 1541 gross=  0.226 net=  0.101 t=  2.31
+decision hour 12 UTC                         n= 1457 gross=  0.220 net=  0.095 t=  2.00
+decision hour 13 UTC                         n= 1515 gross=  0.241 net=  0.118 t=  2.32
+decision hour 14 UTC                         n= 1539 gross=  0.376 net=  0.251 t=  4.99
+decision hour 15 UTC                         n= 1592 gross=  0.191 net=  0.066 t=  1.60
+decision hour 16 UTC                         n= 1544 gross=  0.167 net=  0.042 t=  1.12
+decision hour 17 UTC                         n= 1517 gross=  0.136 net=  0.011 t=  0.30
+decision hour 18 UTC                         n= 1512 gross=  0.223 net=  0.099 t=  2.49
+decision hour 19 UTC                         n= 1464 gross=  0.195 net=  0.071 t=  1.75
+--- CONTROLS (same stop orders, same exits)
+every 1m candle follow                       n=30418 gross=  0.123 net= -0.002 t= -0.16
+every 1m candle mirror                       n=30418 gross= -0.104 net= -0.229 t=-25.87
+widest of 7 (WR7) follow                     n=25367 gross=  0.003 net= -0.122 t=-11.70
+widest of 7 (WR7) mirror                     n=25367 gross= -0.039 net= -0.164 t=-16.41
+--- DELAY: the same trades taken late, at the open of the minute N minutes after the fill (what a manual trader can do)
+NR7 follow, 1 min late                       n=20534 gross=  0.007 net= -0.118 t=-10.37
+NR7 mirror, 1 min late                       n=20534 gross=  0.043 net= -0.081 t= -7.14
+every candle follow, 1 min late              n=30418 gross=  0.007 net= -0.118 t=-12.51
+NR7 follow, 2 min late                       n=20534 gross=  0.015 net= -0.110 t= -9.68
+NR7 mirror, 2 min late                       n=20534 gross=  0.036 net= -0.089 t= -7.85
+every candle follow, 2 min late              n=30418 gross=  0.005 net= -0.120 t=-12.79
+NR7 follow, 3 min late                       n=20534 gross=  0.013 net= -0.111 t= -9.82
+NR7 mirror, 3 min late                       n=20534 gross=  0.034 net= -0.091 t= -7.99
+every candle follow, 3 min late              n=30418 gross=  0.011 net= -0.114 t=-12.19

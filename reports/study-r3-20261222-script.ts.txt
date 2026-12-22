@@ -1,0 +1,379 @@
+/**
+ * STUDY R3 (22 December 2026), written BEFORE it was run. Training years only (2022-2024): no bar of 2025 or later enters.
+ *
+ * Why: the owner asked for scalps on the 1m, 3m, 5m and 15m candles with a tight stop and a target of four times the stop, and asked
+ * that the strategies be FOUND by research, not chosen by him. The research (a literature and GitHub review of 22 December) found no
+ * credible, cost-inclusive, out-of-sample evidence for any short-term rule on spot gold; the families below are the ones it
+ * shortlisted that study R2 had not tried. R2 (six generic families, 48 tests) had no pass; its pre-registration is in its own file.
+ *
+ * Six families x four timeframes T (1, 3, 5, 15 minutes) x direction and mirror = 48 tests. Decision at the close of a T candle (or a
+ * stop order placed at that close), Monday to Friday, decision time 07:00 to 20:00 UTC. The clock anchors follow the clocks of London
+ * and New York (daylight saving included).
+ *   F1  opening range   the range of the first 15 minutes after 08:00 London and after 09:30 New York; stop orders at its high and its low,
+ *                       valid for the next 60 minutes; the first one that fills gives the side (both in one minute: skipped)
+ *   F2  noise band      the day's open is the open of 08:00 London; the band at a time of day is open +- the mean of |close - open| at that time of day
+ *                       over the 14 days before (at least 10); the first T candle of the day that closes outside the band (the one before had not): trade with it
+ *   F3  Asian sweep     the range of 00:00 to 07:00 UTC; in 07:00 to 11:00 UTC the first T candle whose high is above the range and that closes back
+ *                       below its high (or low below the range and closes back above): FADE the sweep (the mirror follows it)
+ *   F4  NR7             a T candle whose range is the least of the last 7 (itself included): stop orders at its high and its low, valid for the next 4 candles
+ *   F5  round number    a first T candle whose close is at least 0.5 ATR beyond a multiple of 10 USD (the one before closed on the other side): trade with it
+ *   F6  release         the range of 08:00 to 08:30 New York; the first T candle in the next 60 minutes that closes beyond it: trade with it
+ * The mirror takes the opposite side of the same signal (at the same price), same stop and target.
+ * Exit: stop D = max(0.75 x ATR(14) of the T candles, 0.48 x ATR(5m)) (the floor is 8 times the cost of the test: a stop shorter than that
+ * is cost, not trading); target 4 x D; the trade is closed at the close of the minute that ends 16 T candles after the entry. Entry of a
+ * market signal at the open of the next minute; a stop order fills at its level (at the open if the minute opens beyond it).
+ * M1 bars have no order inside a minute: if one minute holds both the stop and the target (or the entry and the stop), the stop counts first.
+ * R = profit / D. The cost of the test is 6 percent of ATR(5m) a trade. Reported next to it, not part of the gate: the gross mean and the
+ * mean with the fixed 0.25 USD of the backtests. The mirror is the direction placebo of each test.
+ * Gate, fixed now: the tests of this programme are 10 (R1) + 48 (R2) + 48 (R3) = 106, so |t| >= 3.49 (Bonferroni, 0.05 / 106, two-sided),
+ * mean R >= +0.03 after the 6 percent cost, n >= 300, and the same sign in each of 2022, 2023, 2024. The t of a mean over trades that are
+ * close in time is too big: a pass is only a reason to look once at VALIDATION with the rule unchanged, never a reason to trade.
+ */
+import { resolve } from 'node:path';
+
+import { lowerBound } from './src/backtest/simulate';
+import { sourcesOf } from './src/files';
+import type { BidBar } from './src/histdata/format';
+import { importHistData } from './src/histdata/import';
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+const base = resolve('../..');
+const TRAIN_END = Date.UTC(2025, 0, 1);
+
+const { bars: everything } = importHistData(sourcesOf(['data/histdata'], base), { spreadAt: () => 0 });
+const bars: BidBar[] = everything.filter((bar) => bar.ts < TRAIN_END);
+const N = bars.length;
+console.log('TRAIN minutes', N, new Date(bars[0]?.ts ?? 0).toISOString(), '->', new Date(bars.at(-1)?.ts ?? 0).toISOString());
+
+// ---------- clocks ----------
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function offsetMs(zone: string, t: number): number {
+  let f = formatters.get(zone);
+  if (f === undefined) {
+    f = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    formatters.set(zone, f);
+  }
+  const p: Record<string, string> = {};
+  for (const part of f.formatToParts(new Date(t))) p[part.type] = part.value;
+  return Date.UTC(+p.year!, +p.month! - 1, +p.day!, +p.hour!, +p.minute!) - Math.floor(t / MIN) * MIN;
+}
+/** The UTC instant at which the clock of `zone` shows hour:minute on the calendar day that starts at the UTC midnight `d`. */
+function localToUtc(zone: string, d: number, hour: number, minute: number): number {
+  const guess = d + hour * HOUR + minute * MIN;
+  const first = guess - offsetMs(zone, guess);
+  return guess - offsetMs(zone, first);
+}
+
+// ---------- candles of T minutes with their indicators ----------
+interface Series {
+  size: number; n: number;
+  start: Float64Array; end: Float64Array; o: Float64Array; h: Float64Array; l: Float64Array; c: Float64Array;
+  atr: Float64Array; ok30: Uint8Array; bar1: Int32Array;
+}
+function build(minutes: number): Series {
+  const size = minutes * MIN;
+  const os: number[] = [], hs: number[] = [], ls: number[] = [], cs: number[] = [], st: number[] = [];
+  let bucket = -1, o = 0, h = 0, l = 0, c = 0;
+  for (const bar of bars) {
+    const b = Math.floor(bar.ts / size);
+    if (b !== bucket) {
+      if (bucket >= 0) { os.push(o); hs.push(h); ls.push(l); cs.push(c); st.push(bucket * size); }
+      bucket = b; o = bar.o; h = bar.h; l = bar.l; c = bar.c;
+    } else { h = Math.max(h, bar.h); l = Math.min(l, bar.l); c = bar.c; }
+  }
+  os.push(o); hs.push(h); ls.push(l); cs.push(c); st.push(bucket * size);
+  const n = st.length;
+  const s: Series = {
+    size, n, start: Float64Array.from(st), end: Float64Array.from(st, (x) => x + size),
+    o: Float64Array.from(os), h: Float64Array.from(hs), l: Float64Array.from(ls), c: Float64Array.from(cs),
+    atr: new Float64Array(n).fill(NaN), ok30: new Uint8Array(n), bar1: new Int32Array(n),
+  };
+  let atr: number | null = null;
+  const first: number[] = [];
+  for (let i = 1; i < n; i += 1) {
+    const tr = Math.max(s.h[i]! - s.l[i]!, Math.abs(s.h[i]! - s.c[i - 1]!), Math.abs(s.l[i]! - s.c[i - 1]!));
+    if (atr === null) { first.push(tr); if (first.length === 14) atr = first.reduce((a, b) => a + b, 0) / 14; } else atr = (atr * 13 + tr) / 14;
+    if (atr !== null) s.atr[i] = atr;
+    if (i >= 30) s.ok30[i] = s.start[i]! - s.start[i - 30]! <= 31 * size ? 1 : 0;
+  }
+  let p = 0;
+  for (let i = 0; i < n; i += 1) { while (p < N && bars[p]!.ts < s.end[i]!) p += 1; s.bar1[i] = p; }
+  return s;
+}
+function lowerBoundF(a: Float64Array, v: number): number {
+  let lo = 0, hi = a.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (a[mid]! < v) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+const s5 = build(5);
+const atr5At = (t: number): number => {
+  const k = lowerBoundF(s5.end, t + 1) - 1;
+  return k >= 0 ? s5.atr[k]! : NaN;
+};
+
+// ---------- signals and trades ----------
+/** A market signal has `side`; a pair of stop orders has `up` and `dn` (levels) and `until`. */
+interface Signal { i: number; side?: 1 | -1; up?: number; dn?: number; until?: number }
+interface Trade { year: number; pnl: number; stop: number; atr5: number; kind: 'T' | 'S' | 'X'; hour: number; entryOffset: number; range: number }
+const HOLD_CANDLES = 16;
+let DELAY = 0; // minutes of delay between the fill and the entry of the DIAGNOSTIC of a trade taken late (0 in the 48 tests)
+
+function simulate(s: Series, sig: Signal, mirror: boolean): Trade | null {
+  const atr = s.atr[sig.i]!;
+  const atr5 = atr5At(s.end[sig.i]!);
+  if (!(atr > 0) || !(atr5 > 0)) return null;
+  const decision = s.end[sig.i]!;
+  let j0 = s.bar1[sig.i]!;
+  if (bars[j0] === undefined || bars[j0]!.ts - decision > 2 * MIN) return null;
+  let triggerSide: 1 | -1;
+  let entry: number;
+  if (sig.side !== undefined) {
+    triggerSide = sig.side;
+    entry = bars[j0]!.o;
+  } else {
+    let found = false;
+    triggerSide = 1;
+    entry = NaN;
+    for (let j = j0; j < N && bars[j]!.ts < sig.until!; j += 1) {
+      const bar = bars[j]!;
+      const upHit = sig.up !== undefined && bar.h >= sig.up;
+      const dnHit = sig.dn !== undefined && bar.l <= sig.dn;
+      if (upHit && dnHit) return null;
+      if (upHit) { triggerSide = 1; entry = Math.max(sig.up!, bar.o); j0 = j; found = true; break; }
+      if (dnHit) { triggerSide = -1; entry = Math.min(sig.dn!, bar.o); j0 = j; found = true; break; }
+    }
+    if (!found) return null;
+  }
+  const side = (mirror ? -triggerSide : triggerSide) as 1 | -1;
+  if (DELAY > 0) {
+    j0 += DELAY;
+    if (bars[j0] === undefined) return null;
+    entry = bars[j0]!.o;
+  }
+  const stopDistance = Math.max(0.75 * atr, 0.48 * atr5);
+  const stop = entry - side * stopDistance;
+  const target = entry + side * 4 * stopDistance;
+  const endAt = bars[j0]!.ts + HOLD_CANDLES * s.size;
+  let exit = entry;
+  let kind: 'T' | 'S' | 'X' = 'X';
+  for (let j = j0; j < N; j += 1) {
+    const bar = bars[j]!;
+    if (bar.ts >= endAt) break;
+    const stopped = side === 1 ? bar.l <= stop : bar.h >= stop;
+    if (stopped) { exit = side === 1 ? Math.min(stop, bar.o) : Math.max(stop, bar.o); kind = 'S'; break; }
+    const reached = side === 1 ? bar.h >= target : bar.l <= target;
+    if (reached) { exit = target; kind = 'T'; break; }
+    exit = bar.c;
+  }
+  return {
+    year: new Date(decision).getUTCFullYear(), pnl: side * (exit - entry), stop: stopDistance, atr5, kind,
+    hour: new Date(decision).getUTCHours(), entryOffset: bars[j0]!.ts - decision, range: s.h[sig.i]! - s.l[sig.i]!,
+  };
+}
+
+const inSession = (s: Series, i: number) => {
+  const t = s.end[i]!;
+  const dow = new Date(t).getUTCDay();
+  return dow >= 1 && dow <= 5 && t % DAY >= 7 * HOUR && t % DAY < 20 * HOUR;
+};
+function lockout(s: Series, list: Signal[]): Signal[] {
+  const out: Signal[] = [];
+  let last = -Infinity;
+  for (const x of [...list].sort((a, b) => a.i - b.i)) {
+    if (s.end[x.i]! >= last + HOLD_CANDLES * s.size) { out.push(x); last = s.end[x.i]!; }
+  }
+  return out;
+}
+const rangeOfBars = (from: number, to: number): { hi: number; lo: number; count: number } => {
+  let hi = -Infinity, lo = Infinity;
+  const a = lowerBound(bars, from), b = lowerBound(bars, to);
+  for (let m = a; m < b; m += 1) { hi = Math.max(hi, bars[m]!.h); lo = Math.min(lo, bars[m]!.l); }
+  return { hi, lo, count: b - a };
+};
+
+function signalsOf(s: Series): Record<string, Signal[]> {
+  const f1: Signal[] = [], f2: Signal[] = [], f3: Signal[] = [], f4: Signal[] = [], f5: Signal[] = [], f6: Signal[] = [];
+  const dayStart = Math.floor(Date.UTC(2022, 0, 3) / DAY) * DAY;
+  // F2 needs |close - open| by time of day for the 14 days before
+  const history: Float64Array[] = [];
+  const K = Math.floor((10 * HOUR) / s.size);
+  for (let d = dayStart; d < TRAIN_END; d += DAY) {
+    const dow = new Date(d).getUTCDay();
+    if (dow === 0 || dow === 6) continue;
+    const london = localToUtc('Europe/London', d, 8, 0);
+    const nyOpen = localToUtc('America/New_York', d, 9, 30);
+    const nyRelease = localToUtc('America/New_York', d, 8, 30);
+    const nyPre = localToUtc('America/New_York', d, 8, 0);
+    // F1
+    for (const open of [london, nyOpen]) {
+      const r = rangeOfBars(open, open + 15 * MIN);
+      if (r.count < 10) continue;
+      const i = lowerBoundF(s.end, open + 15 * MIN);
+      if (i < s.n && s.end[i]! === open + 15 * MIN) f1.push({ i, up: r.hi, dn: r.lo, until: open + 75 * MIN });
+    }
+    // F6
+    {
+      const r = rangeOfBars(nyPre, nyRelease);
+      if (r.count >= 20) {
+        for (let j = lowerBoundF(s.start, nyRelease); j < s.n && s.end[j]! <= nyRelease + 60 * MIN; j += 1) {
+          if (s.c[j]! > r.hi) { f6.push({ i: j, side: 1 }); break; }
+          if (s.c[j]! < r.lo) { f6.push({ i: j, side: -1 }); break; }
+        }
+      }
+    }
+    // F3
+    {
+      const r = rangeOfBars(d, d + 7 * HOUR);
+      if (r.count >= 200) {
+        for (let j = lowerBoundF(s.start, d + 7 * HOUR); j < s.n && s.end[j]! <= d + 11 * HOUR; j += 1) {
+          if (s.h[j]! > r.hi && s.c[j]! < r.hi) { f3.push({ i: j, side: -1 }); break; }
+          if (s.l[j]! < r.lo && s.c[j]! > r.lo) { f3.push({ i: j, side: 1 }); break; }
+        }
+      }
+    }
+    // F2
+    {
+      const openIdx = lowerBoundF(s.start, london);
+      if (openIdx < s.n && s.start[openIdx]! === london) {
+        const px = s.o[openIdx]!;
+        const today = new Float64Array(K + 1).fill(NaN);
+        for (let k = 0; k <= K; k += 1) {
+          const j = openIdx + k;
+          if (j >= s.n || s.start[j]! !== london + k * s.size) break;
+          today[k] = Math.abs(s.c[j]! - px);
+        }
+        const sigma = (k: number) => {
+          let sum = 0, cnt = 0;
+          for (const h of history.slice(-14)) if (Number.isFinite(h[k])) { sum += h[k]!; cnt += 1; }
+          return cnt >= 10 ? sum / cnt : NaN;
+        };
+        let done = false;
+        for (let k = 1; k <= K && !done; k += 1) {
+          const j = openIdx + k;
+          if (!Number.isFinite(today[k]) || j >= s.n) break;
+          const sg = sigma(k), sp = sigma(k - 1);
+          if (!(sg > 0) || !(sp > 0)) continue;
+          const upNow = s.c[j]! > px + sg, dnNow = s.c[j]! < px - sg;
+          const upPrev = s.c[j - 1]! > px + sp, dnPrev = s.c[j - 1]! < px - sp;
+          if (upNow && !upPrev) { f2.push({ i: j, side: 1 }); done = true; } else if (dnNow && !dnPrev) { f2.push({ i: j, side: -1 }); done = true; }
+        }
+        history.push(today);
+      }
+    }
+  }
+  for (let i = 62; i < s.n; i += 1) {
+    if (!s.ok30[i] || !s.ok30[i - 1] || !inSession(s, i) || !(s.atr[i]! > 0)) continue;
+    // F4
+    const range = s.h[i]! - s.l[i]!;
+    let least = true;
+    for (let k = i - 6; k < i; k += 1) if (s.h[k]! - s.l[k]! < range) { least = false; break; }
+    if (least && range > 0) f4.push({ i, up: s.h[i]!, dn: s.l[i]!, until: s.end[i]! + 4 * s.size });
+    // F5
+    const c = s.c[i]!, pc = s.c[i - 1]!, a = s.atr[i]!;
+    const below = Math.floor(c / 10) * 10, above = Math.ceil(c / 10) * 10;
+    if (c - below >= 0.5 * a && pc < below) f5.push({ i, side: 1 });
+    else if (above - c >= 0.5 * a && pc > above) f5.push({ i, side: -1 });
+  }
+  const ok = (l: Signal[]) => lockout(s, l.filter((x) => inSession(s, x.i) && Number.isFinite(s.atr[x.i])));
+  return {
+    'F1 opening range (stop orders)': ok(f1), 'F2 noise-band momentum': ok(f2), 'F3 Asian range sweep, fade': ok(f3),
+    'F4 NR7 expansion (stop orders)': ok(f4), 'F5 round number $10, with it': ok(f5), 'F6 08:30 NY release break': ok(f6),
+  };
+}
+
+// ---------- the tests ----------
+const avg = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
+const tradingDays = 3 * 252;
+let tests = 0, positiveT2 = 0;
+const passes: string[] = [];
+const allGross: number[] = [];
+for (const minutes of [1, 3, 5, 15]) {
+  const s = build(minutes);
+  const sets = signalsOf(s);
+  for (const [name, signals] of Object.entries(sets)) {
+    for (const mirror of [false, true]) {
+      const trades: Trade[] = [];
+      for (const sig of signals) {
+        const t = simulate(s, sig, mirror);
+        if (t !== null) trades.push(t);
+      }
+      tests += 1;
+      const n = trades.length;
+      const label = `${minutes}m ${name}${mirror ? ' [M]' : ''}`;
+      if (n < 30) { console.log(label.padEnd(50), 'n=', n); continue; }
+      const rNet = trades.map((t) => (t.pnl - 0.06 * t.atr5) / t.stop);
+      const rGross = trades.map((t) => t.pnl / t.stop);
+      const rFixed = trades.map((t) => (t.pnl - 0.25) / t.stop);
+      allGross.push(avg(rGross));
+      const m = avg(rNet);
+      const sd = Math.sqrt(rNet.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1));
+      const t = m / (sd / Math.sqrt(n));
+      if (t >= 2) positiveT2 += 1;
+      const years = [2022, 2023, 2024].map((y) => {
+        const l = trades.filter((x) => x.year === y).map((x) => (x.pnl - 0.06 * x.atr5) / x.stop);
+        return l.length ? avg(l) : NaN;
+      });
+      const sameSign = years.every((y) => (m >= 0 ? y > 0 : y < 0));
+      const pass = Math.abs(t) >= 3.49 && m >= 0.03 && n >= 300 && sameSign;
+      const costR = avg(trades.map((x) => (0.06 * x.atr5) / x.stop));
+      console.log(
+        label.padEnd(50),
+        `n=${String(n).padStart(5)} (${(n / tradingDays).toFixed(1)}/d) gross=${avg(rGross).toFixed(3).padStart(7)} net=${m.toFixed(3).padStart(7)} fix.25=${avg(rFixed).toFixed(3).padStart(7)} costR=${costR.toFixed(3)} t=${t.toFixed(2).padStart(6)} win%=${Math.round((100 * trades.filter((x) => x.pnl - 0.06 * x.atr5 > 0).length) / n)} yrs=${years.map((y) => y.toFixed(2)).join('/')}${pass ? ' PASS' : ''}`,
+      );
+      if (pass) passes.push(label);
+    }
+  }
+}
+console.log('tests', tests, 'with t>=2 (positive):', positiveT2, 'mean of the gross means', avg(allGross).toFixed(4), 'passes', passes);
+
+// ---------- DIAGNOSTICS of the one pass (1m NR7), not pre-registered: what drives it, and are the controls the same? ----------
+{
+  const s1 = build(1);
+  const sets = signalsOf(s1);
+  const run = (signals: Signal[], mirror: boolean) => signals.map((x) => simulate(s1, x, mirror)).filter((t): t is Trade => t !== null);
+  const net = (t: Trade) => (t.pnl - 0.06 * t.atr5) / t.stop;
+  const gross = (t: Trade) => t.pnl / t.stop;
+  const line = (name: string, l: Trade[]) => {
+    if (l.length < 5) return console.log(name.padEnd(44), 'n=', l.length);
+    const m = avg(l.map(net));
+    const sd = Math.sqrt(l.map(net).reduce((a, b) => a + (b - m) ** 2, 0) / (l.length - 1));
+    console.log(name.padEnd(44), `n=${String(l.length).padStart(5)} gross=${avg(l.map(gross)).toFixed(3).padStart(7)} net=${m.toFixed(3).padStart(7)} t=${(m / (sd / Math.sqrt(l.length))).toFixed(2).padStart(6)}`);
+  };
+  const nr7 = sets['F4 NR7 expansion (stop orders)']!;
+  const f = run(nr7, false);
+  console.log('--- DIAG 1m NR7 follow');
+  for (const k of ['T', 'S', 'X'] as const) line(`exit ${k} (target/stop/time)`, f.filter((t) => t.kind === k));
+  line('triggered in the 1st minute after', f.filter((t) => t.entryOffset === 0));
+  line('triggered later', f.filter((t) => t.entryOffset > 0));
+  const byRange = [...f].sort((a, b) => a.range / a.atr5 - b.range / b.atr5);
+  const q = Math.floor(byRange.length / 4);
+  for (let k = 0; k < 4; k += 1) line(`range/ATR5 quartile ${k + 1} (small to big)`, byRange.slice(k * q, k === 3 ? undefined : (k + 1) * q));
+  for (const hr of [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]) line(`decision hour ${hr} UTC`, f.filter((t) => t.hour === hr));
+  // controls: stop orders at the high and low of every in-session 1m candle, and of the candles with the LARGEST range of 7
+  const every: Signal[] = [], widest: Signal[] = [];
+  for (let i = 62; i < s1.n; i += 1) {
+    if (!s1.ok30[i] || !s1.ok30[i - 1] || !inSession(s1, i) || !(s1.atr[i]! > 0)) continue;
+    const range = s1.h[i]! - s1.l[i]!;
+    if (!(range > 0)) continue;
+    const order = { i, up: s1.h[i]!, dn: s1.l[i]!, until: s1.end[i]! + 4 * s1.size };
+    every.push(order);
+    let largest = true;
+    for (let k = i - 6; k < i; k += 1) if (s1.h[k]! - s1.l[k]! > range) { largest = false; break; }
+    if (largest) widest.push(order);
+  }
+  console.log('--- CONTROLS (same stop orders, same exits)');
+  for (const [name, list] of [['every 1m candle', lockout(s1, every)], ['widest of 7 (WR7)', lockout(s1, widest)]] as const) {
+    line(`${name} follow`, run(list, false));
+    line(`${name} mirror`, run(list, true));
+  }
+  console.log('--- DELAY: the same trades taken late, at the open of the minute N minutes after the fill (what a manual trader can do)');
+  for (const delay of [1, 2, 3]) {
+    DELAY = delay;
+    line(`NR7 follow, ${delay} min late`, run(nr7, false));
+    line(`NR7 mirror, ${delay} min late`, run(nr7, true));
+    line(`every candle follow, ${delay} min late`, run(lockout(s1, every), false));
+  }
+  DELAY = 0;
+}
