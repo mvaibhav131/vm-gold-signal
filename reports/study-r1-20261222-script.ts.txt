@@ -1,0 +1,198 @@
+/**
+ * STUDY R1 (22 December 2026), written BEFORE it was run. Training years only (2022-2024): no bar of 2025 or later enters.
+ *
+ * Question: does a time-of-day rule on gold, with a cost that is a fixed share of ATR(5m) (6 percent, about today's spread), have a
+ * positive expectancy that survives the number of rules tried? Ten tests (five rules, each taken with its direction and the mirror):
+ *   H1  13:30 UTC  follow the drift of the London session   (07:00 to 13:25)           hold 120 min
+ *   H2  07:00 UTC  follow the drift of the Asian session    (22:00 to 06:55)           hold 120 min
+ *   H3  07:00 UTC  follow the previous day (Tue-Fri)        (22:00 to 22:00 UTC)       hold 480 min
+ *   H4  16:00 UTC  fade a day move of 2 ATR(1h) or more     (07:00 to 15:55)           hold  90 min
+ *   H5  Sunday 22:05 UTC  fade a weekend gap of 1 ATR(1h) or more                      hold 240 min
+ * One trade per rule and day, entered at the open of the minute after the decision, a stop of 3 ATR(5m), the trade closed at the end
+ * of the hold, the cost 0.06 ATR(5m) a trade. R = profit / (3 ATR(5m)).
+ * Gate, fixed now: |t| >= 2.81 (Bonferroni, 0.05 / 10 tests, two-sided), mean R >= +0.03, the same sign in each of 2022, 2023, 2024.
+ */
+import { resolve } from 'node:path';
+
+import { lowerBound } from './src/backtest/simulate';
+import { sourcesOf } from './src/files';
+import type { BidBar } from './src/histdata/format';
+import { importHistData } from './src/histdata/import';
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+const base = resolve('../..');
+const TRAIN_END = Date.UTC(2025, 0, 1);
+
+const { bars: everything } = importHistData(sourcesOf(['data/histdata'], base), { spreadAt: () => 0 });
+const bars: BidBar[] = everything.filter((bar) => bar.ts < TRAIN_END);
+console.log('TRAIN minutes', bars.length, new Date(bars[0]?.ts ?? 0).toISOString(), '->', new Date(bars.at(-1)?.ts ?? 0).toISOString());
+
+/** Candles of `size` ms from the minutes, with ATR(14) of Wilder after each; usable from the close of the candle. */
+function candlesWithAtr(size: number) {
+  const out: { end: number; atr: number }[] = [];
+  let bucket = -1;
+  let o = 0, h = 0, l = 0, c = 0;
+  let prevClose: number | null = null;
+  let atr: number | null = null;
+  const trs: number[] = [];
+  const close = () => {
+    const tr = prevClose === null ? h - l : Math.max(h - l, Math.abs(h - prevClose), Math.abs(l - prevClose));
+    if (atr === null) {
+      trs.push(tr);
+      if (trs.length === 14) atr = trs.reduce((a, b) => a + b, 0) / 14;
+    } else {
+      atr = (atr * 13 + tr) / 14;
+    }
+    prevClose = c;
+    if (atr !== null) out.push({ end: bucket * size + size, atr });
+  };
+  for (const bar of bars) {
+    const b = Math.floor(bar.ts / size);
+    if (b !== bucket) {
+      if (bucket >= 0) close();
+      bucket = b;
+      o = bar.o; h = bar.h; l = bar.l; c = bar.c;
+    } else {
+      h = Math.max(h, bar.h); l = Math.min(l, bar.l); c = bar.c;
+    }
+  }
+  return out;
+}
+const c5 = candlesWithAtr(5 * MIN);
+const c60 = candlesWithAtr(HOUR);
+function atrAt(series: { end: number; atr: number }[], t: number): number | null {
+  let lo = 0, hi = series.length - 1, found = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if ((series[mid]?.end ?? Infinity) <= t) { found = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  return found < 0 ? null : (series[found]?.atr ?? null);
+}
+const openAt = (t: number, toleranceMs = 10 * MIN): number | null => {
+  const i = lowerBound(bars, t);
+  const bar = bars[i];
+  return bar !== undefined && bar.ts - t <= toleranceMs ? bar.o : null;
+};
+const closeBefore = (t: number, toleranceMs = 10 * MIN): number | null => {
+  const i = lowerBound(bars, t) - 1;
+  const bar = bars[i];
+  return bar !== undefined && t - bar.ts <= toleranceMs ? bar.c : null;
+};
+/** The first minute at or after `t` (the market may reopen later than the nominal hour: the daily break moves with the clocks). */
+const firstBarAfter = (t: number, toleranceMs: number): BidBar | null => {
+  const bar = bars[lowerBound(bars, t)];
+  return bar !== undefined && bar.ts - t <= toleranceMs ? bar : null;
+};
+
+interface Trade { at: number; side: 1 | -1; holdMin: number }
+interface Result { year: number; r: number }
+
+function simulate(trade: Trade): Result | null {
+  const atr5 = atrAt(c5, trade.at);
+  if (atr5 === null || !(atr5 > 0)) return null;
+  const startIndex = lowerBound(bars, trade.at + MIN);
+  const first = bars[startIndex];
+  if (first === undefined || first.ts - trade.at > 5 * MIN) return null;
+  const entry = first.o;
+  const stopDistance = 3 * atr5;
+  const stop = entry - trade.side * stopDistance;
+  const endAt = first.ts + trade.holdMin * MIN;
+  let exit = entry;
+  let seen = 0;
+  for (let i = startIndex; i < bars.length; i += 1) {
+    const bar = bars[i];
+    if (bar === undefined || bar.ts >= endAt) break;
+    seen += 1;
+    const hit = trade.side === 1 ? bar.l <= stop : bar.h >= stop;
+    if (hit) { exit = trade.side === 1 ? Math.min(stop, bar.o) : Math.max(stop, bar.o); seen = -1; break; }
+    exit = bar.c;
+  }
+  if (seen === 0) return null;
+  const pnl = trade.side * (exit - entry) - 0.06 * atr5;
+  return { year: new Date(trade.at).getUTCFullYear(), r: pnl / stopDistance };
+}
+
+const sign = (x: number): 1 | -1 | 0 => (x > 0 ? 1 : x < 0 ? -1 : 0);
+const dayStarts: number[] = [];
+for (let t = Date.UTC(2022, 0, 3); t < TRAIN_END; t += DAY) dayStarts.push(t);
+const dow = (t: number) => new Date(t).getUTCDay();
+
+const rules: { name: string; make: (day: number) => Trade | null }[] = [
+  {
+    name: 'H1 follow London drift at 13:30',
+    make: (d) => {
+      if (dow(d) === 0 || dow(d) === 6) return null;
+      const a = openAt(d + 7 * HOUR), b = closeBefore(d + 13 * HOUR + 30 * MIN);
+      if (a === null || b === null || sign(b - a) === 0) return null;
+      return { at: d + 13 * HOUR + 30 * MIN, side: sign(b - a) as 1 | -1, holdMin: 120 };
+    },
+  },
+  {
+    name: 'H2 follow Asian drift at 07:00',
+    make: (d) => {
+      if (dow(d) === 0 || dow(d) === 6) return null;
+      const a = openAt(d - 2 * HOUR, 3 * HOUR), b = closeBefore(d + 7 * HOUR);
+      if (a === null || b === null || sign(b - a) === 0) return null;
+      return { at: d + 7 * HOUR, side: sign(b - a) as 1 | -1, holdMin: 120 };
+    },
+  },
+  {
+    name: 'H3 follow previous day at 07:00 (Tue-Fri)',
+    make: (d) => {
+      if (dow(d) < 2 || dow(d) > 5) return null;
+      const a = closeBefore(d - 26 * HOUR, 3 * HOUR), b = closeBefore(d - 2 * HOUR, 3 * HOUR);
+      if (a === null || b === null || sign(b - a) === 0) return null;
+      return { at: d + 7 * HOUR, side: sign(b - a) as 1 | -1, holdMin: 480 };
+    },
+  },
+  {
+    name: 'H4 fade a 2 ATR(1h) day move at 16:00',
+    make: (d) => {
+      if (dow(d) === 0 || dow(d) === 6) return null;
+      const a = openAt(d + 7 * HOUR), b = closeBefore(d + 16 * HOUR), atr = atrAt(c60, d + 16 * HOUR);
+      if (a === null || b === null || atr === null || Math.abs(b - a) < 2 * atr) return null;
+      return { at: d + 16 * HOUR, side: -sign(b - a) as 1 | -1, holdMin: 90 };
+    },
+  },
+  {
+    name: 'H5 fade a 1 ATR(1h) weekend gap at Sunday 22:05',
+    make: (d) => {
+      if (dow(d) !== 0) return null;
+      // the weekend gap: the first minute of the week against the last minute of Friday, the decision 5 minutes after the reopening
+      const reopen = firstBarAfter(d + 20 * HOUR, 4 * HOUR);
+      const friday = closeBefore(d + 20 * HOUR, 3 * DAY), atr = atrAt(c60, d + 20 * HOUR);
+      if (reopen === null || friday === null || atr === null || Math.abs(reopen.o - friday) < atr) return null;
+      return { at: reopen.ts + 5 * MIN, side: -sign(reopen.o - friday) as 1 | -1, holdMin: 240 };
+    },
+  },
+];
+
+const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
+let tests = 0;
+const verdicts: string[] = [];
+for (const rule of rules) {
+  for (const mirror of [false, true]) {
+    const results: Result[] = [];
+    for (const d of dayStarts) {
+      const t = rule.make(d);
+      if (t === null) continue;
+      const r = simulate(mirror ? { ...t, side: -t.side as 1 | -1 } : t);
+      if (r !== null) results.push(r);
+    }
+    tests += 1;
+    const rs = results.map((r) => r.r);
+    const n = rs.length;
+    const avg = mean(rs);
+    const sd = Math.sqrt(rs.reduce((a, b) => a + (b - avg) ** 2, 0) / (n - 1));
+    const t = avg / (sd / Math.sqrt(n));
+    const years = [2022, 2023, 2024].map((y) => { const l = results.filter((r) => r.year === y).map((r) => r.r); return l.length ? mean(l) : NaN; });
+    const sameSign = years.every((y) => (avg >= 0 ? y > 0 : y < 0));
+    const pass = Math.abs(t) >= 2.81 && avg >= 0.03 && sameSign;
+    const label = `${rule.name}${mirror ? ' [MIRROR]' : ''}`;
+    console.log(label.padEnd(58), `n=${String(n).padStart(4)} meanR=${avg.toFixed(3).padStart(7)} t=${t.toFixed(2).padStart(6)} win%=${Math.round((100 * rs.filter((r) => r > 0).length) / n)} years=${years.map((y) => y.toFixed(3)).join('/')} ${pass ? 'PASS' : ''}`);
+    verdicts.push(pass ? label : '');
+  }
+}
+console.log('tests', tests, 'passes', verdicts.filter(Boolean));
